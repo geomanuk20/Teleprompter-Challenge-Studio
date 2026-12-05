@@ -14,11 +14,10 @@ const EMPTY_FORM = {
 export default function ScriptManager({ scripts, onRefresh, onLoadInPrompter }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
-  const [langFilter, setLangFilter] = useState('all');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const filtered = scripts.filter((s) => (langFilter === 'all' ? true : s.language === langFilter));
+  const filtered = scripts;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -141,21 +140,6 @@ export default function ScriptManager({ scripts, onRefresh, onLoadInPrompter }) 
           <h2 className="text-base font-semibold text-zinc-100">
             Newsroom Scripts ({filtered.length})
           </h2>
-          <div className="flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1">
-            {['all', 'ml', 'en', 'bilingual'].map((lang) => (
-              <button
-                key={lang}
-                onClick={() => setLangFilter(lang)}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                  langFilter === lang
-                    ? 'bg-cyan-500 text-zinc-950'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {lang === 'all' ? 'All' : lang.toUpperCase()}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="space-y-3">
