@@ -131,4 +131,39 @@ export const api = {
   saveEvaluation: (formData) =>
     request('/evaluations', { method: 'POST', body: formData }),
   deleteEvaluation: (id) => request(`/evaluations/${id}`, { method: 'DELETE' }),
+
+  // Admin Remote Control State
+  getControlState: async () => {
+    try {
+      return await request('/control');
+    } catch {
+      try {
+        const raw = localStorage.getItem('teleprompter_control_v1');
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+  },
+  updateControlState: async (patch) => {
+    const next = { ...patch, updatedAtMs: Date.now() };
+    try {
+      const prevRaw = localStorage.getItem('teleprompter_control_v1');
+      const prev = prevRaw ? JSON.parse(prevRaw) : {};
+      const merged = { ...prev, ...next };
+      localStorage.setItem('teleprompter_control_v1', JSON.stringify(merged));
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('teleprompter_control');
+        ch.postMessage(merged);
+        ch.close();
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      return await request('/control', { method: 'POST', body: JSON.stringify(next) });
+    } catch {
+      return next;
+    }
+  },
 };

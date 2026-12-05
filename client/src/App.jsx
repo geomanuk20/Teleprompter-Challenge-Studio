@@ -2,21 +2,25 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Tv,
   FileText,
+  Shield,
 } from 'lucide-react';
 import { api } from './services/api';
 import StudioPrompter from './components/StudioPrompter';
 import ScriptManager from './components/ScriptManager';
+import AdminControl from './components/AdminControl';
 
 const TABS = [
   { id: 'prompter', label: 'Studio Prompter', icon: Tv },
   { id: 'scripts', label: 'News Scripts', icon: FileText },
+  { id: 'admin', label: 'Admin', icon: Shield },
 ];
 
 export default function App() {
   const params = new URLSearchParams(window.location.search);
+  const initialMode = params.get('mode') === 'admin' ? 'admin' : 'prompter';
   const initialRoom = (params.get('room') || 'STUDIO-1').toUpperCase();
 
-  const [activeTab, setActiveTab] = useState('prompter');
+  const [activeTab, setActiveTab] = useState(initialMode);
   const [roomId] = useState(initialRoom);
   const [scripts, setScripts] = useState([]);
   const [candidates, setCandidates] = useState([]);
@@ -110,6 +114,14 @@ export default function App() {
                   setActiveScriptId(id);
                   setActiveTab('prompter');
                 }}
+              />
+            )}
+
+            {activeTab === 'admin' && (
+              <AdminControl
+                scripts={scripts}
+                activeScriptId={activeScriptId}
+                setActiveScriptId={setActiveScriptId}
               />
             )}
           </>

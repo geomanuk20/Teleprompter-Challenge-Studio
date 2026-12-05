@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { getStudioSocket } from '../services/socket';
+import { api } from '../services/api';
 
 function normalizeWord(w = '') {
   return w
@@ -62,6 +63,8 @@ export default function StudioPrompter({
   const rafRef = useRef(null);
   const lastFrameTimeRef = useRef(null);
   const scrollPosRef = useRef(0);
+  const lastControlUpdatedRef = useRef(0);
+  const lastResetSeqRef = useRef(0);
 
   // Sync speechLang with activeScript language
   useEffect(() => {
@@ -315,6 +318,48 @@ export default function StudioPrompter({
     setProgress(0);
     resetTranscript();
   };
+
+  // Sync with Admin Control panel (BroadcastChannel + /api/control polling)
+  useEffect(() => {
+    const applyControlState = (state) => {
+      if (!state || !state.updatedAtMs) return;
+      if (state.updatedAtMs <= lastControlUpdatedRef.current) return;
+      lastControlUpdatedRef.current = state.updatedAtMs;
+
+      if (typeof state.isPlaying === 'boolean') setIsPlaying(state.isPlaying);
+      if (typeof state.speed === 'number') setSpeed(state.speed);
+      if (typeof state.fontSize === 'number') setFontSize(state.fontSize);
+      if (typeof state.mirrorX === 'boolean') setMirrorX(state.mirrorX);
+      if (typeof state.mirrorY === 'boolean') setMirrorY(state.mirrorY);
+      if (state.scriptId && state.scriptId !== activeScriptId) {
+        setActiveScriptId(state.scriptId);
+      }
+      if (typeof state.resetSeq === 'number' && state.resetSeq > lastResetSeqRef.current) {
+        lastResetSeqRef.current = state.resetSeq;
+        setIsPlaying(false);
+        scrollPosRef.current = 0;
+        lastMatchedWordIdxRef.current = 0;
+        if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+        setProgress(0);
+      }
+    };
+
+    let channel;
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel('teleprompter_control');
+      channel.onmessage = (e) => applyControlState(e.data);
+    }
+
+    const pollTimer = setInterval(async () => {
+      const state = await api.getControlState();
+      if (state) applyControlState(state);
+    }, 700);
+
+    return () => {
+      clearInterval(pollTimer);
+      if (channel) channel.close();
+    };
+  }, [activeScriptId, setActiveScriptId]);
 
   const toggleFullscreen = () => {
     if (!stageRef.current) return;

@@ -6,6 +6,7 @@ import { initDatabase, getDbMode } from './db/store.js';
 import scriptsRouter from './routes/scripts.js';
 import candidatesRouter from './routes/candidates.js';
 import evaluationsRouter from './routes/evaluations.js';
+import controlRouter from './routes/control.js';
 
 const PORT = Number(process.env.PORT) || 5050;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -42,6 +43,7 @@ app.get(['/api/health', '/health'], (_req, res) => {
 app.use(['/api/scripts', '/scripts'], scriptsRouter);
 app.use(['/api/candidates', '/candidates'], candidatesRouter);
 app.use(['/api/evaluations', '/evaluations'], evaluationsRouter);
+app.use(['/api/control', '/control'], controlRouter);
 
 app.use((err, _req, res, _next) => {
   console.error('[Server Error]', err);
