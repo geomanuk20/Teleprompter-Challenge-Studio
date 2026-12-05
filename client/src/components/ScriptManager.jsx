@@ -105,47 +105,6 @@ export default function ScriptManager({ scripts, onRefresh, onLoadInPrompter }) 
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-zinc-400">Language</label>
-            <select
-              value={form.language}
-              onChange={(e) => setForm({ ...form, language: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-sm text-zinc-100"
-            >
-              <option value="ml">Malayalam (ml)</option>
-              <option value="en">English (en)</option>
-              <option value="bilingual">Bilingual</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-zinc-400">Category</label>
-            <select
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-sm text-zinc-100"
-            >
-              <option>Breaking News</option>
-              <option>Prime Time</option>
-              <option>Weather</option>
-              <option>Sports</option>
-              <option>Tech</option>
-              <option>General</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-zinc-400">Target WPM</label>
-            <input
-              type="number"
-              min={60}
-              max={220}
-              value={form.estimatedWpm}
-              onChange={(e) => setForm({ ...form, estimatedWpm: Number(e.target.value) })}
-              className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-sm text-zinc-100"
-            />
-          </div>
-        </div>
-
         <div>
           <label className="block text-xs font-medium text-zinc-400">
             Teleprompter Script Body (supports Noto Sans Malayalam &amp; [PAUSE] cues)
