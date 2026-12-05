@@ -1,4 +1,55 @@
 const API_BASE = '/api';
+const LOCAL_SCRIPTS_KEY = 'teleprompter_scripts_v1';
+
+const DEFAULT_LOCAL_SCRIPTS = [
+  {
+    _id: 'local-ml-1',
+    title: 'Ananya Nair',
+    author: 'Ananya Nair',
+    category: 'Prime Time',
+    language: 'ml',
+    estimatedWpm: 115,
+    content: `നമസ്കാരം, പ്രധാന വാർത്തകളിലേക്ക് സ്വാഗതം.
+
+സംസ്ഥാനത്ത് വരും ദിവസങ്ങളിൽ ശക്തമായ മഴയ്ക്ക് സാധ്യതയുണ്ടെന്ന് കേന്ദ്ര കാലാവസ്ഥാ വകുപ്പ് അറിയിച്ചു. തിരുവനന്തപുരം, കൊല്ലം, പത്തനംതിട്ട, ഇടുക്കി ജില്ലകളിൽ യെല്ലോ അലർട്ട് പ്രഖ്യാപിച്ചിട്ടുണ്ട്.
+
+അതേസമയം, കൊച്ചി മെട്രോയുടെ രണ്ടാം ഘട്ട വികസന പ്രവർത്തനങ്ങൾ വേഗത്തിൽ പുരോഗമിക്കുകയാണ്. ഇൻഫോപാർക്കിലേക്കുള്ള പാതയുടെ നിർമ്മാണം അടുത്ത വർഷം പൂർത്തിയാകുമെന്ന് അധികൃതർ വ്യക്തമാക്കി.`,
+  },
+  {
+    _id: 'local-en-1',
+    title: 'Rohan Menon',
+    author: 'Rohan Menon',
+    category: 'Tech',
+    language: 'en',
+    estimatedWpm: 135,
+    content: `Good evening and welcome to the Evening News Hour.
+
+Breaking news from the Global Technology Summit today: leading research labs unveiled next-generation real-time speech translation models capable of supporting regional languages with studio-grade accuracy.
+
+[PAUSE 2s]
+
+Stay with us as our correspondent joins live from the summit floor right after this brief break.`,
+  },
+];
+
+function readLocalScripts() {
+  try {
+    const raw = localStorage.getItem(LOCAL_SCRIPTS_KEY);
+    if (raw) return JSON.parse(raw);
+    localStorage.setItem(LOCAL_SCRIPTS_KEY, JSON.stringify(DEFAULT_LOCAL_SCRIPTS));
+    return [...DEFAULT_LOCAL_SCRIPTS];
+  } catch {
+    return [...DEFAULT_LOCAL_SCRIPTS];
+  }
+}
+
+function writeLocalScripts(list) {
+  try {
+    localStorage.setItem(LOCAL_SCRIPTS_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -18,14 +69,52 @@ async function request(path, options = {}) {
 export const api = {
   health: () => request('/health'),
 
-  // Scripts
-  getScripts: (params = {}) => {
-    const qs = new URLSearchParams(params).toString();
-    return request(`/scripts${qs ? `?${qs}` : ''}`);
+  // Scripts (with automatic localStorage fallback if serverless API is unavailable)
+  getScripts: async (params = {}) => {
+    try {
+      const qs = new URLSearchParams(params).toString();
+      return await request(`/scripts${qs ? `?${qs}` : ''}`);
+    } catch {
+      return readLocalScripts();
+    }
   },
-  createScript: (data) => request('/scripts', { method: 'POST', body: JSON.stringify(data) }),
-  updateScript: (id, data) => request(`/scripts/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  deleteScript: (id) => request(`/scripts/${id}`, { method: 'DELETE' }),
+  createScript: async (data) => {
+    try {
+      return await request('/scripts', { method: 'POST', body: JSON.stringify(data) });
+    } catch {
+      const list = readLocalScripts();
+      const item = {
+        _id: `local-${Date.now()}`,
+        ...data,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      list.unshift(item);
+      writeLocalScripts(list);
+      return item;
+    }
+  },
+  updateScript: async (id, data) => {
+    try {
+      return await request(`/scripts/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+    } catch {
+      const list = readLocalScripts();
+      const idx = list.findIndex((s) => s._id === id);
+      if (idx === -1) throw new Error('Script not found');
+      list[idx] = { ...list[idx], ...data, _id: id, updatedAt: new Date().toISOString() };
+      writeLocalScripts(list);
+      return list[idx];
+    }
+  },
+  deleteScript: async (id) => {
+    try {
+      return await request(`/scripts/${id}`, { method: 'DELETE' });
+    } catch {
+      const list = readLocalScripts().filter((s) => s._id !== id);
+      writeLocalScripts(list);
+      return { deleted: true, id };
+    }
+  },
 
   // Candidates
   getCandidates: () => request('/candidates'),
