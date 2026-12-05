@@ -4,8 +4,8 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
-    "dev": "node --watch src/index.js",
-    "start": "node src/index.js"
+    "dev": "node --watch src/dev.js",
+    "start": "node src/dev.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
