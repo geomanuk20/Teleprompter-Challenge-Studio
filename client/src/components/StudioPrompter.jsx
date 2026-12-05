@@ -7,7 +7,6 @@ import {
   FlipVertical,
   Maximize2,
   Minimize2,
-  Radio,
   Type,
   Gauge,
 } from 'lucide-react';
@@ -354,10 +353,6 @@ export default function StudioPrompter({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-            <Radio className="h-3.5 w-3.5 animate-pulse" />
-            Room {roomId} · {peersCount} connected
-          </span>
           <button
             onClick={toggleFullscreen}
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
