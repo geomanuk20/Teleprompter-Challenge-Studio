@@ -7,10 +7,13 @@ import { Candidate } from '../models/Candidate.js';
 import { Evaluation } from '../models/Evaluation.js';
 import { SEED_SCRIPTS, SEED_CANDIDATES } from './seedData.js';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.VERCEL
+  ? '/tmp/teleprompter-data'
+  : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 let useMongo = false;
+let initPromise = null;
 
 function ensureLocalDbFile() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -47,33 +50,37 @@ function writeLocalDb(data) {
   fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
 }
 
-export async function initDatabase(mongoUri) {
-  if (mongoUri) {
-    try {
-      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 2500 });
-      useMongo = true;
-      console.log('[DB] Connected to MongoDB:', mongoUri);
+export function initDatabase(mongoUri) {
+  if (initPromise) return initPromise;
+  initPromise = (async () => {
+    if (mongoUri) {
+      try {
+        await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 2500 });
+        useMongo = true;
+        console.log('[DB] Connected to MongoDB:', mongoUri);
 
-      const scriptCount = await Script.countDocuments();
-      if (scriptCount === 0) {
-        await Script.insertMany(SEED_SCRIPTS);
-        console.log('[DB] Seeded default news scripts into MongoDB.');
+        const scriptCount = await Script.countDocuments();
+        if (scriptCount === 0) {
+          await Script.insertMany(SEED_SCRIPTS);
+          console.log('[DB] Seeded default news scripts into MongoDB.');
+        }
+        const candidateCount = await Candidate.countDocuments();
+        if (candidateCount === 0) {
+          await Candidate.insertMany(SEED_CANDIDATES);
+          console.log('[DB] Seeded default candidates into MongoDB.');
+        }
+        return { mode: 'mongodb' };
+      } catch (err) {
+        console.warn(
+          `[DB] MongoDB unavailable (${err.message}). Using local JSON store at ${DB_FILE}`
+        );
       }
-      const candidateCount = await Candidate.countDocuments();
-      if (candidateCount === 0) {
-        await Candidate.insertMany(SEED_CANDIDATES);
-        console.log('[DB] Seeded default candidates into MongoDB.');
-      }
-      return { mode: 'mongodb' };
-    } catch (err) {
-      console.warn(
-        `[DB] MongoDB unavailable (${err.message}). Using local JSON store at server/data/db.json`
-      );
     }
-  }
-  useMongo = false;
-  ensureLocalDbFile();
-  return { mode: 'json-fallback' };
+    useMongo = false;
+    ensureLocalDbFile();
+    return { mode: 'json-fallback' };
+  })();
+  return initPromise;
 }
 
 export function getDbMode() {

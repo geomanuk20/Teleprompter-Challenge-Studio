@@ -5,7 +5,9 @@ import fs from 'fs';
 import { evaluationsStore } from '../db/store.js';
 import { evaluateAnchorSpeech } from '../utils/evaluateSpeech.js';
 
-const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
+const UPLOADS_DIR = process.env.VERCEL
+  ? '/tmp/teleprompter-uploads'
+  : path.resolve(process.cwd(), 'uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
