@@ -21,6 +21,11 @@ function readLocalScripts() {
 function writeLocalScripts(list) {
   try {
     localStorage.setItem(LOCAL_SCRIPTS_KEY, JSON.stringify(list));
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('teleprompter_scripts');
+      ch.postMessage({ type: 'scripts-updated' });
+      ch.close();
+    }
   } catch {
     // ignore storage quota errors
   }

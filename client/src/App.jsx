@@ -32,7 +32,10 @@ export default function App() {
     try {
       const scriptList = await api.getScripts();
       setScripts(scriptList);
-      setActiveScriptId((prev) => prev || scriptList[0]?._id || '');
+      setActiveScriptId((prev) => {
+        if (prev && scriptList.some((s) => s._id === prev)) return prev;
+        return scriptList[0]?._id || '';
+      });
     } catch (err) {
       console.error('Failed to load studio data:', err);
     } finally {
@@ -42,6 +45,23 @@ export default function App() {
 
   useEffect(() => {
     loadAll();
+
+    let channel;
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel('teleprompter_scripts');
+      channel.onmessage = () => loadAll();
+    }
+
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadAll();
+      }
+    }, 2000);
+
+    return () => {
+      clearInterval(timer);
+      if (channel) channel.close();
+    };
   }, [loadAll]);
 
   return (
