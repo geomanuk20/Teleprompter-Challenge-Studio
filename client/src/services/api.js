@@ -1,45 +1,20 @@
 const API_BASE = '/api';
 const LOCAL_SCRIPTS_KEY = 'teleprompter_scripts_v1';
 
-const DEFAULT_LOCAL_SCRIPTS = [
-  {
-    _id: 'local-ml-1',
-    title: 'Ananya Nair',
-    author: 'Ananya Nair',
-    category: 'Prime Time',
-    language: 'ml',
-    estimatedWpm: 115,
-    content: `നമസ്കാരം, പ്രധാന വാർത്തകളിലേക്ക് സ്വാഗതം.
-
-സംസ്ഥാനത്ത് വരും ദിവസങ്ങളിൽ ശക്തമായ മഴയ്ക്ക് സാധ്യതയുണ്ടെന്ന് കേന്ദ്ര കാലാവസ്ഥാ വകുപ്പ് അറിയിച്ചു. തിരുവനന്തപുരം, കൊല്ലം, പത്തനംതിട്ട, ഇടുക്കി ജില്ലകളിൽ യെല്ലോ അലർട്ട് പ്രഖ്യാപിച്ചിട്ടുണ്ട്.
-
-അതേസമയം, കൊച്ചി മെട്രോയുടെ രണ്ടാം ഘട്ട വികസന പ്രവർത്തനങ്ങൾ വേഗത്തിൽ പുരോഗമിക്കുകയാണ്. ഇൻഫോപാർക്കിലേക്കുള്ള പാതയുടെ നിർമ്മാണം അടുത്ത വർഷം പൂർത്തിയാകുമെന്ന് അധികൃതർ വ്യക്തമാക്കി.`,
-  },
-  {
-    _id: 'local-en-1',
-    title: 'Rohan Menon',
-    author: 'Rohan Menon',
-    category: 'Tech',
-    language: 'en',
-    estimatedWpm: 135,
-    content: `Good evening and welcome to the Evening News Hour.
-
-Breaking news from the Global Technology Summit today: leading research labs unveiled next-generation real-time speech translation models capable of supporting regional languages with studio-grade accuracy.
-
-[PAUSE 2s]
-
-Stay with us as our correspondent joins live from the summit floor right after this brief break.`,
-  },
-];
+const DEFAULT_LOCAL_SCRIPTS = [];
+const DEMO_IDS = new Set(['local-ml-1', 'local-en-1']);
 
 function readLocalScripts() {
   try {
     const raw = localStorage.getItem(LOCAL_SCRIPTS_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw).filter((s) => !DEMO_IDS.has(s._id));
+      return parsed;
+    }
     localStorage.setItem(LOCAL_SCRIPTS_KEY, JSON.stringify(DEFAULT_LOCAL_SCRIPTS));
-    return [...DEFAULT_LOCAL_SCRIPTS];
+    return [];
   } catch {
-    return [...DEFAULT_LOCAL_SCRIPTS];
+    return [];
   }
 }
 
