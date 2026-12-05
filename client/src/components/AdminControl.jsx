@@ -179,7 +179,7 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
                 value={control.speed}
                 onChange={(e) => sendPatch({ speed: Number(e.target.value) })}
                 style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
-                className="h-36 w-6 cursor-pointer accent-cyan-400"
+                className="h-56 w-10 cursor-pointer accent-cyan-400"
               />
               <button
                 onClick={() => sendPatch({ speed: Math.max(10, control.speed - 10) })}

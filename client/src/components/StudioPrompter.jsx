@@ -445,7 +445,7 @@ export default function StudioPrompter({
                   max={160}
                   value={speed}
                   onChange={(e) => setSpeed(Number(e.target.value))}
-                  className="w-24 accent-cyan-400"
+                  className="w-44 accent-cyan-400"
                 />
                 <span className="w-16 font-mono-studio text-xs text-cyan-300">
                   ~{estimatedWpm} wpm
