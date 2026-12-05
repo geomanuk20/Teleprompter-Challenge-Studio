@@ -157,19 +157,23 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
           </button>
         </div>
 
-        {/* Speed & Font Size */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-            <div className="mb-2 flex items-center justify-between text-xs font-medium text-zinc-400">
-              <span>Scroll Speed</span>
-              <span className="font-mono-studio text-cyan-300">{control.speed} px/s</span>
+        {/* Vertical Speed Fader + Text Size */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+          <div className="flex flex-col items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 p-4 sm:col-span-4">
+            <div className="text-center">
+              <div className="text-xs font-medium text-zinc-400">Scroll Speed</div>
+              <div className="mt-0.5 font-mono-studio text-sm font-semibold text-cyan-300">
+                {control.speed} px/s
+              </div>
             </div>
-            <div className="flex items-center gap-2">
+
+            <div className="my-3 flex flex-col items-center gap-2">
               <button
-                onClick={() => sendPatch({ speed: Math.max(10, control.speed - 10) })}
+                onClick={() => sendPatch({ speed: Math.min(160, control.speed + 10) })}
                 className="rounded-lg bg-zinc-800 p-2 text-zinc-200 hover:bg-zinc-700"
+                title="Faster"
               >
-                <Minus className="h-4 w-4" />
+                <Plus className="h-4 w-4" />
               </button>
               <input
                 type="range"
@@ -177,86 +181,93 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
                 max={160}
                 value={control.speed}
                 onChange={(e) => sendPatch({ speed: Number(e.target.value) })}
-                className="flex-1 accent-cyan-400"
+                style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+                className="h-36 w-6 cursor-pointer accent-cyan-400"
               />
               <button
-                onClick={() => sendPatch({ speed: Math.min(160, control.speed + 10) })}
+                onClick={() => sendPatch({ speed: Math.max(10, control.speed - 10) })}
                 className="rounded-lg bg-zinc-800 p-2 text-zinc-200 hover:bg-zinc-700"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-            <div className="mb-2 flex items-center justify-between text-xs font-medium text-zinc-400">
-              <span>Text Size</span>
-              <span className="font-mono-studio text-zinc-200">{control.fontSize} px</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => sendPatch({ fontSize: Math.max(26, control.fontSize - 4) })}
-                className="rounded-lg bg-zinc-800 p-2 text-zinc-200 hover:bg-zinc-700"
+                title="Slower"
               >
                 <Minus className="h-4 w-4" />
               </button>
-              <input
-                type="range"
-                min={26}
-                max={84}
-                value={control.fontSize}
-                onChange={(e) => sendPatch({ fontSize: Number(e.target.value) })}
-                className="flex-1 accent-cyan-400"
-              />
-              <button
-                onClick={() => sendPatch({ fontSize: Math.min(84, control.fontSize + 4) })}
-                className="rounded-lg bg-zinc-800 p-2 text-zinc-200 hover:bg-zinc-700"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
             </div>
           </div>
-        </div>
 
-        {/* Mirror & Script Switcher */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <button
-            onClick={() => sendPatch({ mirrorX: !control.mirrorX })}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold ${
-              control.mirrorX
-                ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
-                : 'border-zinc-700 bg-zinc-800 text-zinc-300'
-            }`}
-          >
-            <FlipHorizontal className="h-4 w-4" />
-            Mirror X
-          </button>
-          <button
-            onClick={() => sendPatch({ mirrorY: !control.mirrorY })}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold ${
-              control.mirrorY
-                ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
-                : 'border-zinc-700 bg-zinc-800 text-zinc-300'
-            }`}
-          >
-            <FlipVertical className="h-4 w-4" />
-            Mirror Y
-          </button>
-          <select
-            value={control.scriptId || activeScriptId || ''}
-            onChange={(e) => {
-              const id = e.target.value;
-              setActiveScriptId(id);
-              sendPatch({ scriptId: id, isPlaying: false, progress: 0 });
-            }}
-            className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 font-malayalam"
-          >
-            {scripts.map((s) => (
-              <option key={s._id} value={s._id}>
-                {s.author || s.title}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-col justify-between gap-4 sm:col-span-8">
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+              <div className="mb-2 flex items-center justify-between text-xs font-medium text-zinc-400">
+                <span>Text Size</span>
+                <span className="font-mono-studio text-zinc-200">{control.fontSize} px</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => sendPatch({ fontSize: Math.max(26, control.fontSize - 4) })}
+                  className="rounded-lg bg-zinc-800 p-2 text-zinc-200 hover:bg-zinc-700"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <input
+                  type="range"
+                  min={26}
+                  max={84}
+                  value={control.fontSize}
+                  onChange={(e) => sendPatch({ fontSize: Number(e.target.value) })}
+                  className="flex-1 accent-cyan-400"
+                />
+                <button
+                  onClick={() => sendPatch({ fontSize: Math.min(84, control.fontSize + 4) })}
+                  className="rounded-lg bg-zinc-800 p-2 text-zinc-200 hover:bg-zinc-700"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <button
+                onClick={() => sendPatch({ mirrorX: !control.mirrorX })}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold ${
+                  control.mirrorX
+                    ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
+                    : 'border-zinc-700 bg-zinc-800 text-zinc-300'
+                }`}
+              >
+                <FlipHorizontal className="h-4 w-4" />
+                Mirror X
+              </button>
+              <button
+                onClick={() => sendPatch({ mirrorY: !control.mirrorY })}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold ${
+                  control.mirrorY
+                    ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
+                    : 'border-zinc-700 bg-zinc-800 text-zinc-300'
+                }`}
+              >
+                <FlipVertical className="h-4 w-4" />
+                Mirror Y
+              </button>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">Active Script / Anchor</label>
+              <select
+                value={control.scriptId || activeScriptId || ''}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setActiveScriptId(id);
+                  sendPatch({ scriptId: id, isPlaying: false, progress: 0 });
+                }}
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 font-malayalam"
+              >
+                {scripts.map((s) => (
+                  <option key={s._id} value={s._id}>
+                    {s.author || s.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
       </div>
     </div>
