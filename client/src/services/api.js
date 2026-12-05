@@ -69,51 +69,75 @@ async function request(path, options = {}) {
 export const api = {
   health: () => request('/health'),
 
-  // Scripts (with automatic localStorage fallback if serverless API is unavailable)
+  // Scripts (MongoDB when connected, with persistent localStorage mirror/fallback)
   getScripts: async (params = {}) => {
     try {
       const qs = new URLSearchParams(params).toString();
-      return await request(`/scripts${qs ? `?${qs}` : ''}`);
+      const [health, remote] = await Promise.all([
+        request('/health').catch(() => ({ dbMode: 'unknown' })),
+        request(`/scripts${qs ? `?${qs}` : ''}`),
+      ]);
+      if (health.dbMode === 'mongodb') {
+        writeLocalScripts(remote);
+        return remote;
+      }
+      // On ephemeral serverless fallback, merge remote with localStorage so added scripts never disappear
+      const local = readLocalScripts();
+      const seen = new Set(local.map((s) => s._id));
+      const merged = [...local];
+      for (const item of remote) {
+        if (!seen.has(item._id)) merged.push(item);
+      }
+      writeLocalScripts(merged);
+      return merged;
     } catch {
       return readLocalScripts();
     }
   },
   createScript: async (data) => {
+    let created;
     try {
-      return await request('/scripts', { method: 'POST', body: JSON.stringify(data) });
+      created = await request('/scripts', { method: 'POST', body: JSON.stringify(data) });
     } catch {
-      const list = readLocalScripts();
-      const item = {
+      created = {
         _id: `local-${Date.now()}`,
         ...data,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      list.unshift(item);
-      writeLocalScripts(list);
-      return item;
     }
+    const list = readLocalScripts();
+    const filtered = list.filter((s) => s._id !== created._id);
+    filtered.unshift(created);
+    writeLocalScripts(filtered);
+    return created;
   },
   updateScript: async (id, data) => {
+    let updated;
     try {
-      return await request(`/scripts/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+      updated = await request(`/scripts/${id}`, { method: 'PUT', body: JSON.stringify(data) });
     } catch {
-      const list = readLocalScripts();
-      const idx = list.findIndex((s) => s._id === id);
-      if (idx === -1) throw new Error('Script not found');
-      list[idx] = { ...list[idx], ...data, _id: id, updatedAt: new Date().toISOString() };
-      writeLocalScripts(list);
-      return list[idx];
+      updated = { ...data, _id: id, updatedAt: new Date().toISOString() };
     }
+    const list = readLocalScripts();
+    const idx = list.findIndex((s) => s._id === id);
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], ...updated, _id: id };
+    } else {
+      list.unshift(updated);
+    }
+    writeLocalScripts(list);
+    return updated;
   },
   deleteScript: async (id) => {
     try {
-      return await request(`/scripts/${id}`, { method: 'DELETE' });
+      await request(`/scripts/${id}`, { method: 'DELETE' });
     } catch {
-      const list = readLocalScripts().filter((s) => s._id !== id);
-      writeLocalScripts(list);
-      return { deleted: true, id };
+      // ignore remote delete failure and delete locally
     }
+    const list = readLocalScripts().filter((s) => s._id !== id);
+    writeLocalScripts(list);
+    return { deleted: true, id };
   },
 
   // Candidates
