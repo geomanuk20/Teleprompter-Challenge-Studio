@@ -26,14 +26,9 @@ export default function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [scriptList, candidateList] = await Promise.all([
-        api.getScripts(),
-        api.getCandidates(),
-      ]);
+      const scriptList = await api.getScripts();
       setScripts(scriptList);
-      setCandidates(candidateList);
       setActiveScriptId((prev) => prev || scriptList[0]?._id || '');
-      setActiveCandidateId((prev) => prev || candidateList[0]?._id || '');
     } catch (err) {
       console.error('Failed to load studio data:', err);
     } finally {
