@@ -1,0 +1,520 @@
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  FlipHorizontal,
+  FlipVertical,
+  Maximize2,
+  Minimize2,
+  Radio,
+  Type,
+  Gauge,
+} from 'lucide-react';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import { getStudioSocket } from '../services/socket';
+
+function normalizeWord(w = '') {
+  return w
+    .normalize('NFC')
+    .replace(/[.,!?;:'"“”‘’()—–\-…।|[\]]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export default function StudioPrompter({
+  scripts,
+  candidates,
+  activeScriptId,
+  setActiveScriptId,
+  activeCandidateId,
+  setActiveCandidateId,
+  roomId,
+  onEvaluationSaved,
+}) {
+  const activeScript = useMemo(
+    () => scripts.find((s) => s._id === activeScriptId) || scripts[0] || null,
+    [scripts, activeScriptId]
+  );
+
+  const activeCandidate = useMemo(
+    () => candidates.find((c) => c._id === activeCandidateId) || candidates[0] || null,
+    [candidates, activeCandidateId]
+  );
+
+  // Teleprompter state
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [speed, setSpeed] = useState(45); // px per second
+  const [fontSize, setFontSize] = useState(44);
+  const [lineHeight, setLineHeight] = useState(1.65);
+  const [mirrorX, setMirrorX] = useState(false);
+  const [mirrorY, setMirrorY] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [voiceScrollEnabled, setVoiceScrollEnabled] = useState(false);
+  const [speechLang, setSpeechLang] = useState('ml-IN');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [peersCount, setPeersCount] = useState(1);
+
+  const prompterBoxRef = useRef(null);
+  const stageRef = useRef(null);
+  const scrollContainerRef = useRef(null);
+  const wordRefs = useRef([]);
+  const lastMatchedWordIdxRef = useRef(0);
+  const rafRef = useRef(null);
+  const lastFrameTimeRef = useRef(null);
+  const scrollPosRef = useRef(0);
+
+  // Sync speechLang with activeScript language
+  useEffect(() => {
+    if (!activeScript) return;
+    if (activeScript.language === 'ml') setSpeechLang('ml-IN');
+    else if (activeScript.language === 'en') setSpeechLang('en-IN');
+    lastMatchedWordIdxRef.current = 0;
+    scrollPosRef.current = 0;
+    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+    setProgress(0);
+    setIsPlaying(false);
+  }, [activeScript?._id]);
+
+  // Tokenize script into paragraphs and words with flat indices for Voice Scroll
+  const parsedParagraphs = useMemo(() => {
+    if (!activeScript?.content) return [];
+    let globalIdx = 0;
+    return activeScript.content.split(/\n+/).map((para) => {
+      const tokens = para.split(/\s+/).filter(Boolean).map((raw) => {
+        const isCue = /^\[.*\]$/.test(raw);
+        const norm = normalizeWord(raw);
+        const idx = globalIdx++;
+        return { raw, norm, idx, isCue };
+      });
+      return tokens;
+    });
+  }, [activeScript?.content]);
+
+  const flatWords = useMemo(() => parsedParagraphs.flat(), [parsedParagraphs]);
+
+  // Scroll to a specific word index smoothly
+  const scrollToWordIndex = useCallback((wordIdx) => {
+    const container = scrollContainerRef.current;
+    const wordEl = wordRefs.current[wordIdx];
+    if (!container || !wordEl) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const wordRect = wordEl.getBoundingClientRect();
+    const eyelineOffset = container.clientHeight * 0.28;
+    const targetScrollTop =
+      container.scrollTop + (wordRect.top - containerRect.top) - eyelineOffset;
+
+    const clamped = Math.max(0, Math.min(targetScrollTop, container.scrollHeight - container.clientHeight));
+    scrollPosRef.current = clamped;
+    container.scrollTo({ top: clamped, behavior: 'smooth' });
+  }, []);
+
+  // Voice-controlled scrolling & commands
+  const handleTranscriptUpdate = useCallback(
+    (combined) => {
+      if (!voiceScrollEnabled || flatWords.length === 0) return;
+      const spokenTokens = combined
+        .split(/\s+/)
+        .map(normalizeWord)
+        .filter(Boolean);
+      if (spokenTokens.length === 0) return;
+
+      const lastSpoken = spokenTokens[spokenTokens.length - 1];
+      const searchStart = Math.max(0, lastMatchedWordIdxRef.current - 2);
+      const searchEnd = Math.min(flatWords.length - 1, lastMatchedWordIdxRef.current + 18);
+
+      for (let i = searchStart; i <= searchEnd; i++) {
+        if (flatWords[i].norm && flatWords[i].norm === lastSpoken) {
+          lastMatchedWordIdxRef.current = i;
+          scrollToWordIndex(i);
+          break;
+        }
+      }
+    },
+    [voiceScrollEnabled, flatWords, scrollToWordIndex]
+  );
+
+  const handleVoiceCommand = useCallback((cmd) => {
+    switch (cmd) {
+      case 'PLAY':
+        setIsPlaying(true);
+        break;
+      case 'PAUSE':
+        setIsPlaying(false);
+        break;
+      case 'FASTER':
+        setSpeed((s) => Math.min(180, s + 15));
+        break;
+      case 'SLOWER':
+        setSpeed((s) => Math.max(10, s - 15));
+        break;
+      case 'RESET':
+        setIsPlaying(false);
+        scrollPosRef.current = 0;
+        lastMatchedWordIdxRef.current = 0;
+        if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+        setProgress(0);
+        break;
+      default:
+        break;
+    }
+  }, []);
+
+  const {
+    isSupported: speechSupported,
+    isListening,
+    combinedTranscript,
+    error: speechError,
+    startListening,
+    stopListening,
+    resetTranscript,
+  } = useSpeechRecognition({
+    onTranscriptUpdate: handleTranscriptUpdate,
+    onVoiceCommand: handleVoiceCommand,
+  });
+
+  // Automatic requestAnimationFrame smooth scrolling
+  useEffect(() => {
+    if (!isPlaying) {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      lastFrameTimeRef.current = null;
+      return;
+    }
+
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    scrollPosRef.current = container.scrollTop;
+
+    const step = (timestamp) => {
+      if (lastFrameTimeRef.current === null) {
+        lastFrameTimeRef.current = timestamp;
+      }
+      const dt = (timestamp - lastFrameTimeRef.current) / 1000;
+      lastFrameTimeRef.current = timestamp;
+
+      const maxScroll = Math.max(1, container.scrollHeight - container.clientHeight);
+      scrollPosRef.current = Math.min(maxScroll, scrollPosRef.current + speed * dt);
+      container.scrollTop = scrollPosRef.current;
+      setProgress(Math.round((scrollPosRef.current / maxScroll) * 100));
+
+      if (scrollPosRef.current < maxScroll) {
+        rafRef.current = requestAnimationFrame(step);
+      } else {
+        setIsPlaying(false);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [isPlaying, speed]);
+
+  // Manual scroll listener to keep progress synced
+  const handleManualScroll = () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    scrollPosRef.current = container.scrollTop;
+    const maxScroll = Math.max(1, container.scrollHeight - container.clientHeight);
+    setProgress(Math.round((container.scrollTop / maxScroll) * 100));
+  };
+
+  // Socket.IO Studio Remote sync
+  useEffect(() => {
+    const socket = getStudioSocket();
+    socket.emit('join-studio', { roomId, role: 'prompter' });
+
+    const onRoomPeers = ({ peers }) => setPeersCount(peers);
+
+    const onRemoteCommand = ({ command, payload, state }) => {
+      if (!state) return;
+      if (command === 'TOGGLE_PLAY') setIsPlaying(state.isPlaying);
+      if (command === 'SET_SPEED') setSpeed(state.speed);
+      if (command === 'SET_FONT_SIZE') setFontSize(state.fontSize);
+      if (command === 'TOGGLE_MIRROR_X') setMirrorX(state.mirrorX);
+      if (command === 'TOGGLE_MIRROR_Y') setMirrorY(state.mirrorY);
+      if (command === 'RESET_SCROLL') {
+        setIsPlaying(false);
+        scrollPosRef.current = 0;
+        lastMatchedWordIdxRef.current = 0;
+        if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+        setProgress(0);
+      }
+      if (command === 'JUMP_PROGRESS' && scrollContainerRef.current) {
+        const container = scrollContainerRef.current;
+        const maxScroll = Math.max(1, container.scrollHeight - container.clientHeight);
+        const targetTop = (state.progress / 100) * maxScroll;
+        scrollPosRef.current = targetTop;
+        container.scrollTop = targetTop;
+        setProgress(state.progress);
+      }
+      if (command === 'SELECT_SCRIPT' && payload?.scriptId) {
+        setActiveScriptId(payload.scriptId);
+      }
+      if (command === 'TOGGLE_VOICE_SCROLL') {
+        setVoiceScrollEnabled(state.voiceScrollEnabled);
+      }
+    };
+
+    socket.on('room-peers', onRoomPeers);
+    socket.on('remote-command', onRemoteCommand);
+
+    return () => {
+      socket.off('room-peers', onRoomPeers);
+      socket.off('remote-command', onRemoteCommand);
+    };
+  }, [roomId, setActiveScriptId]);
+
+  // Broadcast telemetry to connected remote controllers
+  useEffect(() => {
+    const socket = getStudioSocket();
+    socket.emit('telemetry-update', {
+      roomId,
+      patch: {
+        isPlaying,
+        speed,
+        fontSize,
+        mirrorX,
+        mirrorY,
+        progress,
+        voiceScrollEnabled,
+        scriptId: activeScript?._id || '',
+        scriptTitle: activeScript?.title || '',
+        language: activeScript?.language || 'en',
+      },
+    });
+  }, [
+    roomId,
+    isPlaying,
+    speed,
+    fontSize,
+    mirrorX,
+    mirrorY,
+    progress,
+    voiceScrollEnabled,
+    activeScript?._id,
+    activeScript?.title,
+    activeScript?.language,
+  ]);
+
+  const handleToggleVoice = () => {
+    if (isListening) {
+      stopListening();
+      setVoiceScrollEnabled(false);
+    } else {
+      setVoiceScrollEnabled(true);
+      startListening(speechLang);
+    }
+  };
+
+  const handleReset = () => {
+    setIsPlaying(false);
+    scrollPosRef.current = 0;
+    lastMatchedWordIdxRef.current = 0;
+    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+    setProgress(0);
+    resetTranscript();
+  };
+
+  const toggleFullscreen = () => {
+    if (!stageRef.current) return;
+    if (!document.fullscreenElement) {
+      stageRef.current.requestFullscreen?.();
+      setIsFullscreen(true);
+    } else {
+      document.exitFullscreen?.();
+      setIsFullscreen(false);
+    }
+  };
+
+  const estimatedWpm = Math.round((speed / 45) * 130);
+
+  return (
+    <div ref={stageRef} className="flex flex-col gap-4 bg-zinc-950">
+      {/* Studio Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/80 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Anchor Name
+            </label>
+            <select
+              value={activeScript?._id || ''}
+              onChange={(e) => setActiveScriptId(e.target.value)}
+              className="mt-0.5 max-w-xs rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 focus:border-cyan-500 focus:outline-none font-malayalam"
+            >
+              {scripts.map((s) => (
+                <option key={s._id} value={s._id}>
+                  {s.author || s.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+            <Radio className="h-3.5 w-3.5 animate-pulse" />
+            Room {roomId} · {peersCount} connected
+          </span>
+          <button
+            onClick={toggleFullscreen}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+            title="Toggle Studio Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Teleprompter Stage */}
+      <div className="flex flex-col gap-3">
+          {/* Controls Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsPlaying((p) => !p)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                  isPlaying
+                    ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
+                    : 'bg-cyan-500 text-zinc-950 hover:bg-cyan-400'
+                }`}
+              >
+                {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                {isPlaying ? 'Pause' : 'Start Scroll'}
+              </button>
+
+              <button
+                onClick={handleReset}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-700"
+                title="Reset to top"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Gauge className="h-4 w-4 text-zinc-400" />
+                <span className="text-xs text-zinc-400">Speed</span>
+                <input
+                  type="range"
+                  min={10}
+                  max={160}
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value))}
+                  className="w-24 accent-cyan-400"
+                />
+                <span className="w-16 font-mono-studio text-xs text-cyan-300">
+                  ~{estimatedWpm} wpm
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Type className="h-4 w-4 text-zinc-400" />
+                <input
+                  type="range"
+                  min={26}
+                  max={84}
+                  value={fontSize}
+                  onChange={(e) => setFontSize(Number(e.target.value))}
+                  className="w-20 accent-cyan-400"
+                />
+                <span className="font-mono-studio text-xs text-zinc-300">{fontSize}px</span>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setMirrorX((m) => !m)}
+                  className={`rounded-lg border p-2 text-xs ${
+                    mirrorX
+                      ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
+                      : 'border-zinc-700 bg-zinc-800 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                  title="Mirror Horizontal (Beam-splitter Glass)"
+                >
+                  <FlipHorizontal className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setMirrorY((m) => !m)}
+                  className={`rounded-lg border p-2 text-xs ${
+                    mirrorY
+                      ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
+                      : 'border-zinc-700 bg-zinc-800 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                  title="Mirror Vertical"
+                >
+                  <FlipVertical className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Teleprompter Viewport */}
+          <div
+            ref={prompterBoxRef}
+            className="relative h-[74vh] min-h-[620px] overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-2xl"
+          >
+            {/* Eyeline Guide Bar */}
+            <div className="pointer-events-none absolute inset-x-0 top-[28%] z-10 flex items-center">
+              <div className="h-0.5 w-3 bg-cyan-400" />
+              <div className="h-px flex-1 bg-cyan-400/35" />
+              <div className="h-0.5 w-3 bg-cyan-400" />
+            </div>
+
+            {/* Top/Bottom Gradient Fade */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-black to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 bg-gradient-to-t from-black to-transparent" />
+
+            {/* Progress Pill */}
+            <div className="absolute right-4 top-3 z-20 rounded-full bg-zinc-900/80 px-2.5 py-1 font-mono-studio text-[11px] text-zinc-300">
+              {progress}%
+            </div>
+
+            <div
+              ref={scrollContainerRef}
+              onScroll={handleManualScroll}
+              style={{
+                transform: `scale(${mirrorX ? -1 : 1}, ${mirrorY ? -1 : 1})`,
+              }}
+              className="studio-scroll h-full overflow-y-auto px-8 py-36 sm:px-14"
+            >
+              {activeScript ? (
+                <div
+                  style={{ fontSize: `${fontSize}px`, lineHeight }}
+                  className="mx-auto max-w-5xl space-y-8 font-medium tracking-wide text-zinc-50 font-malayalam"
+                >
+                  {parsedParagraphs.map((tokens, pIdx) => (
+                    <p key={pIdx} className="break-words">
+                      {tokens.map((tok) => (
+                        <span
+                          key={tok.idx}
+                          ref={(el) => {
+                            wordRefs.current[tok.idx] = el;
+                          }}
+                          className={
+                            tok.isCue
+                              ? 'mx-1 inline-block rounded bg-amber-500/20 px-2 py-0.5 text-[0.7em] font-semibold text-amber-300'
+                              : 'mr-[0.28em] inline-block'
+                          }
+                        >
+                          {tok.raw}
+                        </span>
+                      ))}
+                    </p>
+                  ))}
+                  <div className="h-64" />
+                </div>
+              ) : (
+                <div className="flex h-full items-center justify-center text-zinc-500">
+                  Select or create a news script to begin.
+                </div>
+              )}
+            </div>
+          </div>
+      </div>
+    </div>
+  );
+}
