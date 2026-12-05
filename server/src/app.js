@@ -18,7 +18,7 @@ export function createApp() {
     )
   );
 
-  app.get('/api/health', (_req, res) => {
+  app.get(['/api/health', '/health'], (_req, res) => {
     res.json({
       ok: true,
       dbMode: getDbMode(),
@@ -26,9 +26,9 @@ export function createApp() {
     });
   });
 
-  app.use('/api/scripts', scriptsRouter);
-  app.use('/api/candidates', candidatesRouter);
-  app.use('/api/evaluations', evaluationsRouter);
+  app.use(['/api/scripts', '/scripts'], scriptsRouter);
+  app.use(['/api/candidates', '/candidates'], candidatesRouter);
+  app.use(['/api/evaluations', '/evaluations'], evaluationsRouter);
 
   app.use((err, _req, res, _next) => {
     console.error('[Server Error]', err);

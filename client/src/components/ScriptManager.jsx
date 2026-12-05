@@ -16,6 +16,7 @@ export default function ScriptManager({ scripts, onRefresh, onLoadInPrompter }) 
   const [editingId, setEditingId] = useState(null);
   const [langFilter, setLangFilter] = useState('all');
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const filtered = scripts.filter((s) => (langFilter === 'all' ? true : s.language === langFilter));
 
@@ -27,6 +28,7 @@ export default function ScriptManager({ scripts, onRefresh, onLoadInPrompter }) 
       title: form.author?.trim() || form.content.trim().split(/\n/)[0].slice(0, 60),
     };
     setSaving(true);
+    setErrorMsg('');
     try {
       if (editingId) {
         await api.updateScript(editingId, payload);
@@ -36,6 +38,8 @@ export default function ScriptManager({ scripts, onRefresh, onLoadInPrompter }) 
       setForm(EMPTY_FORM);
       setEditingId(null);
       await onRefresh();
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to save script.');
     } finally {
       setSaving(false);
     }
@@ -155,6 +159,12 @@ export default function ScriptManager({ scripts, onRefresh, onLoadInPrompter }) 
             className="mt-1 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm leading-relaxed text-zinc-100 focus:border-cyan-500 focus:outline-none font-malayalam"
           />
         </div>
+
+        {errorMsg && (
+          <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            {errorMsg}
+          </p>
+        )}
 
         <button
           type="submit"
