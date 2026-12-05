@@ -25,3 +25,42 @@
   background: rgba(113, 113, 122, 0.5);
   border-radius: 9999px;
 }
+
+/* Wide studio vertical speed fader */
+.speed-fader {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  width: 36px;
+}
+.speed-fader::-webkit-slider-runnable-track {
+  width: 18px;
+  border-radius: 9999px;
+  background: #27272a;
+  border: 1px solid #3f3f46;
+}
+.speed-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 34px;
+  height: 22px;
+  border-radius: 8px;
+  background: #22d3ee;
+  border: 2px solid #083344;
+  cursor: pointer;
+  margin-left: -8px;
+}
+.speed-fader::-moz-range-track {
+  width: 18px;
+  border-radius: 9999px;
+  background: #27272a;
+  border: 1px solid #3f3f46;
+}
+.speed-fader::-moz-range-thumb {
+  width: 34px;
+  height: 22px;
+  border-radius: 8px;
+  background: #22d3ee;
+  border: 2px solid #083344;
+  cursor: pointer;
+}
