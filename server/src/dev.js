@@ -22,8 +22,8 @@ const io = new SocketIOServer(server, {
 
 registerStudioSocket(io);
 
-initDatabase(process.env.MONGODB_URI).then(() => {
-  server.listen(PORT, () => {
-    console.log(`[Server] Teleprompter Challenge API + Socket.IO running on http://localhost:${PORT}`);
-  });
+initDatabase(process.env.MONGODB_URI);
+
+server.listen(PORT, () => {
+  console.log(`[Server] Teleprompter Challenge API + Socket.IO running on http://localhost:${PORT}`);
 });
