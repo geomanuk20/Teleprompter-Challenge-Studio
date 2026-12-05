@@ -12,8 +12,12 @@ const app = createApp();
 
 // Ensure database is initialized on serverless environments (Vercel)
 app.use(async (_req, _res, next) => {
-  await initDatabase(process.env.MONGODB_URI);
-  next();
+  try {
+    await initDatabase(process.env.MONGODB_URI);
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 if (!process.env.VERCEL) {

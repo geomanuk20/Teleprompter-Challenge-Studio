@@ -5,11 +5,21 @@ import fs from 'fs';
 import { evaluationsStore } from '../db/store.js';
 import { evaluateAnchorSpeech } from '../utils/evaluateSpeech.js';
 
-const UPLOADS_DIR = process.env.VERCEL
+const IS_SERVERLESS = Boolean(
+  process.env.VERCEL ||
+    process.env.NOW_REGION ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.cwd().startsWith('/var/task')
+);
+const UPLOADS_DIR = IS_SERVERLESS
   ? '/tmp/teleprompter-uploads'
   : path.resolve(process.cwd(), 'uploads');
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+try {
+  if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  }
+} catch {
+  // Ignore if read-only filesystem
 }
 
 const storage = multer.diskStorage({
