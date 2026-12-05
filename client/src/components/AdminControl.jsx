@@ -60,10 +60,6 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
     sendPatch({ isPlaying: !control.isPlaying });
   };
 
-  const handleStop = () => {
-    sendPatch({ isPlaying: false });
-  };
-
   const handleReset = () => {
     sendPatch({
       isPlaying: false,
@@ -130,27 +126,28 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
         <div className="grid grid-cols-3 gap-3">
           <button
             onClick={handleTogglePlay}
-            className={`flex items-center justify-center gap-2 rounded-2xl py-5 text-base font-bold transition ${
+            className={`col-span-2 flex items-center justify-center gap-3 rounded-2xl py-6 text-xl font-bold transition ${
               control.isPlaying
-                ? 'bg-emerald-500 text-zinc-950'
+                ? 'bg-rose-600 text-white hover:bg-rose-500'
                 : 'bg-cyan-500 text-zinc-950 hover:bg-cyan-400'
             }`}
           >
-            <Play className="h-5 w-5" />
-            {control.isPlaying ? 'Scrolling…' : 'Start Scroll'}
-          </button>
-
-          <button
-            onClick={handleStop}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-rose-600 py-5 text-base font-bold text-white transition hover:bg-rose-500"
-          >
-            <Square className="h-5 w-5 fill-current" />
-            Stop
+            {control.isPlaying ? (
+              <>
+                <Square className="h-6 w-6 fill-current" />
+                Stop Scroll
+              </>
+            ) : (
+              <>
+                <Play className="h-6 w-6 fill-current" />
+                Start Scroll
+              </>
+            )}
           </button>
 
           <button
             onClick={handleReset}
-            className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-800 py-5 text-base font-semibold text-zinc-100 hover:bg-zinc-700"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-800 py-6 text-base font-semibold text-zinc-100 hover:bg-zinc-700"
           >
             <RotateCcw className="h-5 w-5" />
             Reset
