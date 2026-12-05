@@ -9,22 +9,28 @@ const PORT = Number(process.env.PORT) || 5050;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 const app = createApp();
-const server = http.createServer(app);
 
-const io = new SocketIOServer(server, {
-  cors: {
-    origin: [CLIENT_ORIGIN, 'http://127.0.0.1:5173'],
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  },
+// Ensure database is initialized on serverless environments (Vercel)
+app.use(async (_req, _res, next) => {
+  await initDatabase(process.env.MONGODB_URI);
+  next();
 });
 
-registerStudioSocket(io);
+if (!process.env.VERCEL) {
+  const server = http.createServer(app);
+  const io = new SocketIOServer(server, {
+    cors: {
+      origin: [CLIENT_ORIGIN, 'http://127.0.0.1:5173'],
+      methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    },
+  });
+  registerStudioSocket(io);
 
-async function start() {
-  await initDatabase(process.env.MONGODB_URI);
-  server.listen(PORT, () => {
-    console.log(`[Server] Teleprompter Challenge API + Socket.IO running on http://localhost:${PORT}`);
+  initDatabase(process.env.MONGODB_URI).then(() => {
+    server.listen(PORT, () => {
+      console.log(`[Server] Teleprompter Challenge API + Socket.IO running on http://localhost:${PORT}`);
+    });
   });
 }
 
-start();
+export default app;
