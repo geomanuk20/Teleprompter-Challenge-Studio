@@ -35,6 +35,7 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
   const previewPosRef = useRef(0);
   const previewRafRef = useRef(null);
   const previewLastTimeRef = useRef(null);
+  const lastAdminVersionRef = useRef(0);
 
   const activeScript = useMemo(
     () =>
@@ -135,6 +136,10 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
     const sync = async () => {
       const state = await api.getControlState();
       if (mounted && state) {
+        if (typeof state.version === 'number') {
+          if (state.version <= lastAdminVersionRef.current) return;
+          lastAdminVersionRef.current = state.version;
+        }
         setControl((prev) => ({ ...prev, ...state }));
       }
     };
@@ -157,9 +162,11 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
   }, []);
 
   const sendPatch = async (patch) => {
-    const optimistic = { ...control, ...patch };
-    setControl(optimistic);
-    await api.updateControlState(optimistic);
+    setControl((prev) => ({ ...prev, ...patch }));
+    const res = await api.updateControlState(patch);
+    if (res?.version) {
+      lastAdminVersionRef.current = Math.max(lastAdminVersionRef.current, res.version);
+    }
   };
 
   const handleTogglePlay = () => {

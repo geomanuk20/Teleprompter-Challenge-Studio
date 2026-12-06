@@ -66,6 +66,7 @@ export default function StudioPrompter({
   const lastFrameTimeRef = useRef(null);
   const scrollPosRef = useRef(0);
   const lastControlUpdatedRef = useRef(0);
+  const lastControlVersionRef = useRef(0);
   const lastResetSeqRef = useRef(0);
 
   // Sync speechLang with activeScript language
@@ -324,10 +325,15 @@ export default function StudioPrompter({
 
   // Sync with Admin Control panel (BroadcastChannel + /api/control polling)
   useEffect(() => {
-    const applyControlState = (state) => {
-      if (!state || !state.updatedAtMs) return;
-      if (state.updatedAtMs <= lastControlUpdatedRef.current) return;
-      lastControlUpdatedRef.current = state.updatedAtMs;
+    const applyControlState = (state, fromServer = false) => {
+      if (!state) return;
+      if (fromServer && typeof state.version === 'number') {
+        if (state.version <= lastControlVersionRef.current) return;
+        lastControlVersionRef.current = state.version;
+      } else {
+        if (!state.updatedAtMs || state.updatedAtMs <= lastControlUpdatedRef.current) return;
+        lastControlUpdatedRef.current = state.updatedAtMs;
+      }
 
       if (typeof state.isPlaying === 'boolean') setIsPlaying(state.isPlaying);
       if (typeof state.speed === 'number') setSpeed(state.speed);
@@ -350,13 +356,16 @@ export default function StudioPrompter({
     let channel;
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel('teleprompter_control');
-      channel.onmessage = (e) => applyControlState(e.data);
+      channel.onmessage = (e) => applyControlState(e.data, false);
     }
 
-    const pollTimer = setInterval(async () => {
+    const fetchLatest = async () => {
       const state = await api.getControlState();
-      if (state) applyControlState(state);
-    }, 700);
+      if (state) applyControlState(state, true);
+    };
+    fetchLatest();
+
+    const pollTimer = setInterval(fetchLatest, 500);
 
     return () => {
       clearInterval(pollTimer);
@@ -365,9 +374,12 @@ export default function StudioPrompter({
   }, [activeScriptId, setActiveScriptId]);
 
   const broadcastControlPatch = useCallback(
-    (patch) => {
+    async (patch) => {
       if (isExternalMode) return;
-      api.updateControlState(patch);
+      const res = await api.updateControlState(patch);
+      if (res?.version) {
+        lastControlVersionRef.current = Math.max(lastControlVersionRef.current, res.version);
+      }
     },
     [isExternalMode]
   );

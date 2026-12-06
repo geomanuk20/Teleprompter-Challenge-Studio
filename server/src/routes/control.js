@@ -12,6 +12,7 @@ const controlSchema = new mongoose.Schema(
     scriptId: { type: String, default: '' },
     resetSeq: { type: Number, default: 0 },
     progress: { type: Number, default: 0 },
+    version: { type: Number, default: 1 },
     updatedAtMs: { type: Number, default: () => Date.now() },
   },
   { timestamps: true }
@@ -28,8 +29,20 @@ let memoryState = {
   scriptId: '',
   resetSeq: 0,
   progress: 0,
+  version: 1,
   updatedAtMs: Date.now(),
 };
+
+const ALLOWED_FIELDS = [
+  'isPlaying',
+  'speed',
+  'fontSize',
+  'mirrorX',
+  'mirrorY',
+  'scriptId',
+  'resetSeq',
+  'progress',
+];
 
 const router = Router();
 
@@ -49,19 +62,30 @@ router.get('/', async (_req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const patch = req.body || {};
-  const next = {
+  const body = req.body || {};
+  const patch = {};
+  for (const field of ALLOWED_FIELDS) {
+    if (body[field] !== undefined) {
+      patch[field] = body[field];
+    }
+  }
+
+  const now = Date.now();
+  memoryState = {
     ...memoryState,
     ...patch,
-    updatedAtMs: Date.now(),
+    version: (memoryState.version || 0) + 1,
+    updatedAtMs: now,
   };
-  memoryState = next;
 
   try {
     if (mongoose.connection.readyState === 1) {
       const updated = await ControlState.findOneAndUpdate(
         { key: 'default' },
-        { $set: { key: 'default', ...next } },
+        {
+          $set: { key: 'default', ...patch, updatedAtMs: now },
+          $inc: { version: 1 },
+        },
         { upsert: true, new: true }
       ).lean();
       return res.json(updated);
@@ -69,7 +93,7 @@ router.post('/', async (req, res) => {
   } catch {
     // fallback to memoryState
   }
-  return res.json(next);
+  return res.json(memoryState);
 });
 
 export default router;
