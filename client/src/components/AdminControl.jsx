@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Play,
   Square,
@@ -9,6 +9,8 @@ import {
   FlipVertical,
   Shield,
   ExternalLink,
+  Maximize2,
+  ArrowLeft,
 } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -23,6 +25,54 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
     resetSeq: 0,
     progress: 0,
   });
+  const [speedFullscreen, setSpeedFullscreen] = useState(false);
+  const [backHint, setBackHint] = useState(false);
+  const lastBackClickRef = useRef(0);
+  const backHintTimerRef = useRef(null);
+
+  const exitSpeedFullscreen = useCallback(() => {
+    setSpeedFullscreen(false);
+    setBackHint(false);
+    lastBackClickRef.current = 0;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
+
+  const handleBackPress = useCallback(
+    (fromPopstate = false) => {
+      const now = Date.now();
+      if (now - lastBackClickRef.current < 2500) {
+        exitSpeedFullscreen();
+        return;
+      }
+      lastBackClickRef.current = now;
+      setBackHint(true);
+      if (backHintTimerRef.current) clearTimeout(backHintTimerRef.current);
+      backHintTimerRef.current = setTimeout(() => {
+        setBackHint(false);
+      }, 2500);
+      if (fromPopstate) {
+        window.history.pushState({ speedFullscreen: true }, '');
+      }
+    },
+    [exitSpeedFullscreen]
+  );
+
+  const openSpeedFullscreen = () => {
+    setSpeedFullscreen(true);
+    setBackHint(false);
+    lastBackClickRef.current = 0;
+    window.history.pushState({ speedFullscreen: true }, '');
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+
+  useEffect(() => {
+    if (!speedFullscreen) return;
+    const onPopState = () => handleBackPress(true);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [speedFullscreen, handleBackPress]);
 
   useEffect(() => {
     let mounted = true;
@@ -157,11 +207,21 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
         {/* Vertical Speed Fader + Text Size */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
           <div className="flex flex-col items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 p-4 sm:col-span-4">
-            <div className="text-center">
-              <div className="text-xs font-medium text-zinc-400">Scroll Speed</div>
-              <div className="mt-0.5 font-mono-studio text-sm font-semibold text-cyan-300">
-                {control.speed} px/s
+            <div className="flex w-full items-start justify-between gap-2">
+              <div>
+                <div className="text-xs font-medium text-zinc-400">Scroll Speed</div>
+                <div className="mt-0.5 font-mono-studio text-sm font-semibold text-cyan-300">
+                  {control.speed} px/s
+                </div>
               </div>
+              <button
+                onClick={openSpeedFullscreen}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
+                title="Open Scroll Speed Full Screen"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                Full Screen
+              </button>
             </div>
 
             <div className="my-3 flex flex-col items-center gap-3">
@@ -267,6 +327,85 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
           </div>
         </div>
       </div>
+
+      {/* Mobile Scroll Speed Fullscreen Overlay (double-back to exit) */}
+      {speedFullscreen && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-zinc-950 p-6 select-none">
+          <div className="flex w-full max-w-md items-center justify-between">
+            <button
+              onClick={() => handleBackPress(false)}
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-zinc-100 active:scale-95"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </button>
+
+            <div className="text-right">
+              <div className="text-xs uppercase tracking-wider text-zinc-400">Scroll Speed</div>
+              <div className="font-mono-studio text-2xl font-bold text-cyan-300">
+                {control.speed} <span className="text-sm font-normal text-zinc-400">px/s</span>
+              </div>
+            </div>
+          </div>
+
+          {backHint && (
+            <div className="rounded-full border border-amber-500/40 bg-amber-500/15 px-4 py-1.5 text-xs font-medium text-amber-300">
+              Press Back again to exit
+            </div>
+          )}
+
+          <div className="flex flex-1 flex-col items-center justify-center gap-5 py-4">
+            <button
+              onClick={() => sendPatch({ speed: Math.min(160, control.speed + 10) })}
+              className="rounded-2xl bg-zinc-800 p-4 text-zinc-100 active:scale-95"
+              title="Faster"
+            >
+              <Plus className="h-7 w-7" />
+            </button>
+
+            <input
+              type="range"
+              min={10}
+              max={160}
+              value={control.speed}
+              onChange={(e) => sendPatch({ speed: Number(e.target.value) })}
+              style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+              className="speed-fader h-[44vh] min-h-[240px] touch-none cursor-pointer"
+            />
+
+            <button
+              onClick={() => sendPatch({ speed: Math.max(10, control.speed - 10) })}
+              className="rounded-2xl bg-zinc-800 p-4 text-zinc-100 active:scale-95"
+              title="Slower"
+            >
+              <Minus className="h-7 w-7" />
+            </button>
+          </div>
+
+          <div className="w-full max-w-md">
+            <button
+              onClick={handleTogglePlay}
+              className={`flex w-full items-center justify-center gap-3 rounded-2xl py-5 text-lg font-bold transition ${
+                control.isPlaying
+                  ? 'bg-rose-600 text-white hover:bg-rose-500'
+                  : 'bg-cyan-500 text-zinc-950 hover:bg-cyan-400'
+              }`}
+            >
+              {control.isPlaying ? (
+                <>
+                  <Square className="h-6 w-6 fill-current" />
+                  Stop Scroll
+                </>
+              ) : (
+                <>
+                  <Play className="h-6 w-6 fill-current" />
+                  Start Scroll
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
