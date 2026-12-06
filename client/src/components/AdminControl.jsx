@@ -27,17 +27,27 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
   });
   const [speedFullscreen, setSpeedFullscreen] = useState(false);
   const [backHint, setBackHint] = useState(false);
+  const [awakeSecondsLeft, setAwakeSecondsLeft] = useState(15 * 60);
   const lastBackClickRef = useRef(0);
   const backHintTimerRef = useRef(null);
+  const wakeLockRef = useRef(null);
+
+  const releaseWakeLock = useCallback(() => {
+    if (wakeLockRef.current) {
+      wakeLockRef.current.release?.().catch(() => {});
+      wakeLockRef.current = null;
+    }
+  }, []);
 
   const exitSpeedFullscreen = useCallback(() => {
     setSpeedFullscreen(false);
     setBackHint(false);
     lastBackClickRef.current = 0;
+    releaseWakeLock();
     if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => {});
     }
-  }, []);
+  }, [releaseWakeLock]);
 
   const handleBackPress = useCallback(
     (fromPopstate = false) => {
@@ -62,6 +72,7 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
   const openSpeedFullscreen = () => {
     setSpeedFullscreen(true);
     setBackHint(false);
+    setAwakeSecondsLeft(15 * 60);
     lastBackClickRef.current = 0;
     window.history.pushState({ speedFullscreen: true }, '');
     document.documentElement.requestFullscreen?.().catch(() => {});
@@ -69,10 +80,45 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
 
   useEffect(() => {
     if (!speedFullscreen) return;
+
+    const acquireWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator && !wakeLockRef.current) {
+          wakeLockRef.current = await navigator.wakeLock.request('screen');
+        }
+      } catch {
+        // Wake Lock API unsupported or blocked
+      }
+    };
+    acquireWakeLock();
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        acquireWakeLock();
+      }
+    };
     const onPopState = () => handleBackPress(true);
+
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [speedFullscreen, handleBackPress]);
+
+    const countdown = setInterval(() => {
+      setAwakeSecondsLeft((prev) => {
+        if (prev <= 1) {
+          exitSpeedFullscreen();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      clearInterval(countdown);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('popstate', onPopState);
+      releaseWakeLock();
+    };
+  }, [speedFullscreen, handleBackPress, exitSpeedFullscreen, releaseWakeLock]);
 
   useEffect(() => {
     let mounted = true;
@@ -339,6 +385,11 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
               <ArrowLeft className="h-4 w-4" />
               Back
             </button>
+
+            <div className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono-studio text-xs font-medium text-emerald-300">
+              Screen On · {String(Math.floor(awakeSecondsLeft / 60)).padStart(2, '0')}:
+              {String(awakeSecondsLeft % 60).padStart(2, '0')}
+            </div>
 
             <div className="text-right">
               <div className="text-xs uppercase tracking-wider text-zinc-400">Scroll Speed</div>
