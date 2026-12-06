@@ -454,9 +454,6 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
 
             <div
               ref={previewScrollRef}
-              style={{
-                transform: `scale(${control.mirrorX ? -1 : 1}, ${control.mirrorY ? -1 : 1})`,
-              }}
               className="studio-scroll h-full overflow-y-auto px-8 py-28 sm:px-10"
             >
               {activeScript ? (
