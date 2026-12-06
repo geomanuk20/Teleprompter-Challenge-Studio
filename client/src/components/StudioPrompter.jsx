@@ -12,6 +12,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import { useSmoothWheelScroll } from '../hooks/useSmoothWheelScroll';
 import { getStudioSocket } from '../services/socket';
 import { api } from '../services/api';
 
@@ -224,6 +225,8 @@ export default function StudioPrompter({
     const maxScroll = Math.max(1, container.scrollHeight - container.clientHeight);
     setProgress(Math.round((container.scrollTop / maxScroll) * 100));
   };
+
+  useSmoothWheelScroll(scrollContainerRef, scrollPosRef, setProgress);
 
   // Socket.IO Studio Remote sync
   useEffect(() => {

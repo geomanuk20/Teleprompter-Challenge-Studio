@@ -13,6 +13,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { useSmoothWheelScroll } from '../hooks/useSmoothWheelScroll';
 
 export default function AdminControl({ scripts, activeScriptId, setActiveScriptId }) {
   const [control, setControl] = useState({
@@ -188,6 +189,9 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
     previewPosRef.current = 0;
     if (previewScrollRef.current) previewScrollRef.current.scrollTop = 0;
   }, [activeScript?._id, control.resetSeq]);
+
+  // Smooth mouse wheel scroll for Admin prompter preview
+  useSmoothWheelScroll(previewScrollRef, previewPosRef);
 
   // Smooth auto-scroll for the Admin Studio Prompter preview
   useEffect(() => {
