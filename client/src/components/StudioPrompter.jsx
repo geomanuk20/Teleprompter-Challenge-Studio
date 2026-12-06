@@ -372,6 +372,28 @@ export default function StudioPrompter({
     [isExternalMode]
   );
 
+  const openExternalMonitor = async () => {
+    const url = `${window.location.origin}/?mode=external`;
+    let features = 'popup=yes,width=1280,height=720';
+
+    try {
+      if ('getScreenDetails' in window) {
+        const details = await window.getScreenDetails();
+        const ext =
+          details.screens.find((s) => !s.isInternal) ||
+          details.screens.find((s) => s !== details.currentScreen);
+        if (ext) {
+          features = `popup=yes,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight}`;
+        }
+      }
+    } catch {
+      // Permission denied or unsupported; open standard popup window to drag to HDMI monitor
+    }
+
+    const win = window.open(url, 'teleprompter-external-monitor', features);
+    win?.focus();
+  };
+
   const toggleFullscreen = () => {
     if (!stageRef.current) return;
     if (!document.fullscreenElement) {
@@ -413,16 +435,14 @@ export default function StudioPrompter({
         </div>
 
         <div className="flex items-center gap-2">
-          <a
-            href={`${window.location.origin}/?mode=external`}
-            target="_blank"
-            rel="noreferrer"
+          <button
+            onClick={openExternalMonitor}
             className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20"
-            title="Open External Monitor window (applies Mirror X/Y)"
+            title="Open on HDMI External Monitor (applies Mirror X/Y)"
           >
             <ExternalLink className="h-4 w-4" />
-            External Monitor
-          </a>
+            External Monitor (HDMI)
+          </button>
           <button
             onClick={toggleFullscreen}
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
@@ -564,6 +584,17 @@ export default function StudioPrompter({
             <div className="absolute right-4 top-3 z-20 rounded-full bg-zinc-900/80 px-2.5 py-1 font-mono-studio text-[11px] text-zinc-300">
               {progress}%
             </div>
+
+            {isExternalMode && !isFullscreen && (
+              <button
+                onClick={toggleFullscreen}
+                className="absolute left-4 top-3 z-20 inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-200 opacity-60 transition hover:opacity-100"
+                title="Enter Fullscreen on External Monitor"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                Fullscreen
+              </button>
+            )}
 
             <div
               ref={scrollContainerRef}
