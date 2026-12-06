@@ -9,6 +9,7 @@ import {
   Minimize2,
   Type,
   Gauge,
+  ExternalLink,
 } from 'lucide-react';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { getStudioSocket } from '../services/socket';
@@ -30,6 +31,7 @@ export default function StudioPrompter({
   activeCandidateId,
   setActiveCandidateId,
   roomId,
+  isExternalMode = false,
   onEvaluationSaved,
 }) {
   const activeScript = useMemo(
@@ -317,6 +319,7 @@ export default function StudioPrompter({
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
     setProgress(0);
     resetTranscript();
+    broadcastControlPatch({ isPlaying: false, progress: 0, resetSeq: Date.now() });
   };
 
   // Sync with Admin Control panel (BroadcastChannel + /api/control polling)
@@ -361,6 +364,14 @@ export default function StudioPrompter({
     };
   }, [activeScriptId, setActiveScriptId]);
 
+  const broadcastControlPatch = useCallback(
+    (patch) => {
+      if (isExternalMode) return;
+      api.updateControlState(patch);
+    },
+    [isExternalMode]
+  );
+
   const toggleFullscreen = () => {
     if (!stageRef.current) return;
     if (!document.fullscreenElement) {
@@ -375,8 +386,9 @@ export default function StudioPrompter({
   const estimatedWpm = Math.round((speed / 45) * 130);
 
   return (
-    <div ref={stageRef} className="flex flex-col gap-4 bg-zinc-950">
-      {/* Studio Top Bar */}
+    <div ref={stageRef} className={isExternalMode ? 'h-screen w-screen bg-black' : 'flex flex-col gap-4 bg-zinc-950'}>
+      {/* Studio Top Bar (hidden on External Monitor) */}
+      {!isExternalMode && (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/80 px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <div>
@@ -385,7 +397,10 @@ export default function StudioPrompter({
             </label>
             <select
               value={activeScript?._id || ''}
-              onChange={(e) => setActiveScriptId(e.target.value)}
+              onChange={(e) => {
+                setActiveScriptId(e.target.value);
+                broadcastControlPatch({ scriptId: e.target.value, isPlaying: false, progress: 0 });
+              }}
               className="mt-0.5 max-w-xs rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 focus:border-cyan-500 focus:outline-none font-malayalam"
             >
               {scripts.map((s) => (
@@ -398,6 +413,16 @@ export default function StudioPrompter({
         </div>
 
         <div className="flex items-center gap-2">
+          <a
+            href={`${window.location.origin}/?mode=external`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20"
+            title="Open External Monitor window (applies Mirror X/Y)"
+          >
+            <ExternalLink className="h-4 w-4" />
+            External Monitor
+          </a>
           <button
             onClick={toggleFullscreen}
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
@@ -408,14 +433,20 @@ export default function StudioPrompter({
           </button>
         </div>
       </div>
+      )}
 
       {/* Main Teleprompter Stage */}
-      <div className="flex flex-col gap-3">
-          {/* Controls Strip */}
+      <div className={isExternalMode ? 'h-full w-full' : 'flex flex-col gap-3'}>
+          {/* Controls Strip (hidden on External Monitor) */}
+          {!isExternalMode && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setIsPlaying((p) => !p)}
+                onClick={() => {
+                  const next = !isPlaying;
+                  setIsPlaying(next);
+                  broadcastControlPatch({ isPlaying: next });
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ${
                   isPlaying
                     ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
@@ -444,7 +475,11 @@ export default function StudioPrompter({
                   min={10}
                   max={160}
                   value={speed}
-                  onChange={(e) => setSpeed(Number(e.target.value))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setSpeed(v);
+                    broadcastControlPatch({ speed: v });
+                  }}
                   className="w-44 accent-cyan-400"
                 />
                 <span className="w-16 font-mono-studio text-xs text-cyan-300">
@@ -459,7 +494,11 @@ export default function StudioPrompter({
                   min={26}
                   max={84}
                   value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setFontSize(v);
+                    broadcastControlPatch({ fontSize: v });
+                  }}
                   className="w-20 accent-cyan-400"
                 />
                 <span className="font-mono-studio text-xs text-zinc-300">{fontSize}px</span>
@@ -467,35 +506,48 @@ export default function StudioPrompter({
 
               <div className="flex items-center gap-1">
                 <button
-                  onClick={() => setMirrorX((m) => !m)}
+                  onClick={() => {
+                    const next = !mirrorX;
+                    setMirrorX(next);
+                    broadcastControlPatch({ mirrorX: next });
+                  }}
                   className={`rounded-lg border p-2 text-xs ${
                     mirrorX
                       ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
                       : 'border-zinc-700 bg-zinc-800 text-zinc-400 hover:text-zinc-200'
                   }`}
-                  title="Mirror Horizontal (Beam-splitter Glass)"
+                  title="Mirror External Monitor Horizontal (Beam-splitter Glass)"
                 >
                   <FlipHorizontal className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => setMirrorY((m) => !m)}
+                  onClick={() => {
+                    const next = !mirrorY;
+                    setMirrorY(next);
+                    broadcastControlPatch({ mirrorY: next });
+                  }}
                   className={`rounded-lg border p-2 text-xs ${
                     mirrorY
                       ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
                       : 'border-zinc-700 bg-zinc-800 text-zinc-400 hover:text-zinc-200'
                   }`}
-                  title="Mirror Vertical"
+                  title="Mirror External Monitor Vertical"
                 >
                   <FlipVertical className="h-4 w-4" />
                 </button>
               </div>
             </div>
           </div>
+          )}
 
           {/* Teleprompter Viewport */}
           <div
             ref={prompterBoxRef}
-            className="relative h-[74vh] min-h-[620px] overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-2xl"
+            className={
+              isExternalMode
+                ? 'relative h-screen w-screen overflow-hidden bg-black'
+                : 'relative h-[74vh] min-h-[620px] overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-2xl'
+            }
           >
             {/* Eyeline Guide Bar */}
             <div className="pointer-events-none absolute inset-x-0 top-[28%] z-10 flex items-center">
@@ -517,14 +569,16 @@ export default function StudioPrompter({
               ref={scrollContainerRef}
               onScroll={handleManualScroll}
               style={{
-                transform: `scale(${mirrorX ? -1 : 1}, ${mirrorY ? -1 : 1})`,
+                transform: isExternalMode
+                  ? `scale(${mirrorX ? -1 : 1}, ${mirrorY ? -1 : 1})`
+                  : 'none',
               }}
-              className="studio-scroll h-full overflow-y-auto px-8 py-36 sm:px-14"
+              className="studio-scroll h-full overflow-y-auto overflow-x-hidden px-6 py-36 sm:px-12"
             >
               {activeScript ? (
                 <div
                   style={{ fontSize: `${fontSize}px`, lineHeight }}
-                  className="mx-auto max-w-5xl space-y-8 font-medium tracking-wide text-zinc-50 font-malayalam"
+                  className="mx-auto w-full max-w-5xl space-y-8 font-medium tracking-wide text-zinc-50 font-malayalam"
                 >
                   {parsedParagraphs.map((tokens, pIdx) => (
                     <p key={pIdx} className="break-words">
@@ -536,8 +590,8 @@ export default function StudioPrompter({
                           }}
                           className={
                             tok.isCue
-                              ? 'mx-1 inline-block rounded bg-amber-500/20 px-2 py-0.5 text-[0.7em] font-semibold text-amber-300'
-                              : 'mr-[0.28em] inline-block'
+                              ? 'mx-1 inline rounded bg-amber-500/20 px-2 py-0.5 text-[0.7em] font-semibold text-amber-300'
+                              : 'mr-[0.28em] inline'
                           }
                         >
                           {tok.raw}

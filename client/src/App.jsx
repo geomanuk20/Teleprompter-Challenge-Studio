@@ -17,6 +17,7 @@ const TABS = [
 
 export default function App() {
   const params = new URLSearchParams(window.location.search);
+  const isExternalMode = params.get('mode') === 'external';
   const initialMode = params.get('mode') === 'admin' ? 'admin' : 'prompter';
   const initialRoom = (params.get('room') || 'STUDIO-1').toUpperCase();
 
@@ -65,8 +66,9 @@ export default function App() {
   }, [loadAll]);
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      {/* Top Broadcast Navigation */}
+    <div className={isExternalMode ? 'h-screen bg-black text-zinc-100' : 'min-h-screen bg-zinc-950 text-zinc-100'}>
+      {/* Top Broadcast Navigation (hidden on External Monitor mode) */}
+      {!isExternalMode && (
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -102,9 +104,10 @@ export default function App() {
           </nav>
         </div>
       </header>
+      )}
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className={isExternalMode ? 'h-screen w-screen overflow-hidden' : 'mx-auto max-w-7xl px-4 py-6'}>
         {loading ? (
           <div className="flex h-64 items-center justify-center text-sm text-zinc-400">
             Loading Studio Workspace…
@@ -120,6 +123,7 @@ export default function App() {
                 activeCandidateId={activeCandidateId}
                 setActiveCandidateId={setActiveCandidateId}
                 roomId={roomId}
+                isExternalMode={isExternalMode}
                 onEvaluationSaved={() => {
                   loadAll();
                 }}
