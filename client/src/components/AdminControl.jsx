@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Play,
   Square,
@@ -31,6 +31,16 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
   const lastBackClickRef = useRef(0);
   const backHintTimerRef = useRef(null);
   const wakeLockRef = useRef(null);
+  const previewScrollRef = useRef(null);
+  const previewPosRef = useRef(0);
+  const previewRafRef = useRef(null);
+  const previewLastTimeRef = useRef(null);
+
+  const activeScript = useMemo(
+    () =>
+      scripts.find((s) => s._id === (control.scriptId || activeScriptId)) || scripts[0] || null,
+    [scripts, control.scriptId, activeScriptId]
+  );
 
   const releaseWakeLock = useCallback(() => {
     if (wakeLockRef.current) {
@@ -157,6 +167,8 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
   };
 
   const handleReset = () => {
+    previewPosRef.current = 0;
+    if (previewScrollRef.current) previewScrollRef.current.scrollTop = 0;
     sendPatch({
       isPlaying: false,
       progress: 0,
@@ -164,10 +176,48 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
     });
   };
 
+  // Reset preview scroll when script changes or resetSeq increments
+  useEffect(() => {
+    previewPosRef.current = 0;
+    if (previewScrollRef.current) previewScrollRef.current.scrollTop = 0;
+  }, [activeScript?._id, control.resetSeq]);
+
+  // Smooth auto-scroll for the Admin Studio Prompter preview
+  useEffect(() => {
+    if (!control.isPlaying) {
+      if (previewRafRef.current) cancelAnimationFrame(previewRafRef.current);
+      previewLastTimeRef.current = null;
+      return;
+    }
+
+    const container = previewScrollRef.current;
+    if (!container) return;
+    previewPosRef.current = container.scrollTop;
+
+    const step = (timestamp) => {
+      if (previewLastTimeRef.current === null) previewLastTimeRef.current = timestamp;
+      const dt = (timestamp - previewLastTimeRef.current) / 1000;
+      previewLastTimeRef.current = timestamp;
+
+      const maxScroll = Math.max(1, container.scrollHeight - container.clientHeight);
+      previewPosRef.current = Math.min(maxScroll, previewPosRef.current + control.speed * dt);
+      container.scrollTop = previewPosRef.current;
+
+      if (previewPosRef.current < maxScroll) {
+        previewRafRef.current = requestAnimationFrame(step);
+      }
+    };
+
+    previewRafRef.current = requestAnimationFrame(step);
+    return () => {
+      if (previewRafRef.current) cancelAnimationFrame(previewRafRef.current);
+    };
+  }, [control.isPlaying, control.speed]);
+
   const adminPopoutUrl = `${window.location.origin}/?mode=admin`;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-7xl space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4">
         <div>
@@ -217,8 +267,9 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
         </div>
       </div>
 
-      {/* Main Scroll & Stop Controls */}
-      <div className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-5">
+      {/* Side-by-side Admin Controls + Straight Studio Prompter View */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-5 lg:col-span-5">
         <div className="grid grid-cols-3 gap-3">
           <button
             onClick={handleTogglePlay}
@@ -369,6 +420,58 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+        </div>
+        </div>
+
+        {/* Live Studio Prompter Preview */}
+        <div className="flex flex-col gap-2 lg:col-span-7">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              Studio Prompter Live View {activeScript ? `— ${activeScript.author || activeScript.title}` : ''}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 font-mono-studio text-[11px] font-semibold ${
+                control.isPlaying
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-zinc-800 text-zinc-400'
+              }`}
+            >
+              {control.isPlaying ? 'LIVE SCROLLING' : 'PAUSED'}
+            </span>
+          </div>
+
+          <div className="relative h-[540px] overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-2xl">
+            <div className="pointer-events-none absolute inset-x-0 top-[28%] z-10 flex items-center">
+              <div className="h-0.5 w-3 bg-cyan-400" />
+              <div className="h-px flex-1 bg-cyan-400/35" />
+              <div className="h-0.5 w-3 bg-cyan-400" />
+            </div>
+
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-14 bg-gradient-to-b from-black to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-black to-transparent" />
+
+            <div
+              ref={previewScrollRef}
+              style={{
+                transform: `scale(${control.mirrorX ? -1 : 1}, ${control.mirrorY ? -1 : 1})`,
+              }}
+              className="studio-scroll h-full overflow-y-auto px-8 py-28 sm:px-10"
+            >
+              {activeScript ? (
+                <div
+                  style={{ fontSize: `${Math.max(22, Math.round(control.fontSize * 0.78))}px`, lineHeight: 1.65 }}
+                  className="mx-auto max-w-3xl space-y-6 font-medium tracking-wide text-zinc-50 font-malayalam whitespace-pre-wrap"
+                >
+                  {activeScript.content}
+                  <div className="h-48" />
+                </div>
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-zinc-500">
+                  No news script selected. Add a script in News Scripts.
+                </div>
+              )}
             </div>
           </div>
         </div>
