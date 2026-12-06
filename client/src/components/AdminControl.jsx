@@ -164,13 +164,13 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
               </div>
             </div>
 
-            <div className="my-3 flex flex-col items-center gap-2">
+            <div className="my-3 flex flex-col items-center gap-3">
               <button
                 onClick={() => sendPatch({ speed: Math.min(160, control.speed + 10) })}
-                className="rounded-lg bg-zinc-800 p-2 text-zinc-200 hover:bg-zinc-700"
+                className="rounded-xl bg-zinc-800 p-3 text-zinc-200 hover:bg-zinc-700"
                 title="Faster"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-5 w-5" />
               </button>
               <input
                 type="range"
@@ -183,10 +183,10 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
               />
               <button
                 onClick={() => sendPatch({ speed: Math.max(10, control.speed - 10) })}
-                className="rounded-lg bg-zinc-800 p-2 text-zinc-200 hover:bg-zinc-700"
+                className="rounded-xl bg-zinc-800 p-3 text-zinc-200 hover:bg-zinc-700"
                 title="Slower"
               >
-                <Minus className="h-4 w-4" />
+                <Minus className="h-5 w-5" />
               </button>
             </div>
           </div>
