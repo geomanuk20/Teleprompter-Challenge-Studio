@@ -15,7 +15,7 @@ app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 const server = http.createServer(app);
 const io = new SocketIOServer(server, {
   cors: {
-    origin: [CLIENT_ORIGIN, 'http://127.0.0.1:5173'],
+    origin: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
   },
 });
@@ -24,6 +24,6 @@ registerStudioSocket(io);
 
 initDatabase(process.env.MONGODB_URI);
 
-server.listen(PORT, () => {
-  console.log(`[Server] Teleprompter Challenge API + Socket.IO running on http://localhost:${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[Server] Whiteswan TV · LEMO OTT API + Socket.IO running on http://0.0.0.0:${PORT}`);
 });

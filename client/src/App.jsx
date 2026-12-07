@@ -117,7 +117,7 @@ function StudioShell() {
                   <Tv className="h-5 w-5" />
                 </div>
                 <h1 className="text-sm font-bold tracking-tight text-zinc-100 sm:text-base">
-                  Teleprompter Challenge Studio
+                  Whiteswan TV · LEMO OTT
                 </h1>
               </NavLink>
 
@@ -258,6 +258,7 @@ function StudioShell() {
                 />
               }
             />
+            <Route path="/teleprompter" element={<Navigate to="/prompter" replace />} />
             <Route
               path="/remote"
               element={<StudioRemote roomId={roomId} setRoomId={setRoomId} scripts={scripts} />}
