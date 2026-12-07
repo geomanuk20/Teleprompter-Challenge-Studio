@@ -8,10 +8,8 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import {
-  LayoutDashboard,
   Tv,
   FileText,
-  ListOrdered,
   Sliders,
   Smartphone,
   Settings,
@@ -20,21 +18,17 @@ import {
 import { useStudioStore } from './store/useStudioStore';
 import { api } from './services/api';
 import { detectConnectedDisplays } from './utils/device';
-import NewsroomDashboard from './components/NewsroomDashboard';
 import StudioPrompter from './components/StudioPrompter';
 import ScriptManager from './components/ScriptManager';
 import ScriptEditorPage from './components/ScriptEditorPage';
-import RundownPage from './components/RundownPage';
 import AdminControl from './components/AdminControl';
 import StudioRemote from './components/StudioRemote';
 import SettingsPage from './components/SettingsPage';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/prompter', label: 'Prompter', icon: Tv },
   { to: '/operator', label: 'Operator', icon: Sliders },
   { to: '/scripts', label: 'Scripts', icon: FileText },
-  { to: '/rundown', label: 'Rundown', icon: ListOrdered },
   { to: '/remote', label: 'Remote', icon: Smartphone },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -120,7 +114,7 @@ function StudioShell() {
         <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div className="flex items-center gap-3">
-              <NavLink to="/" className="flex items-center gap-3">
+              <NavLink to="/prompter" className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-zinc-950 font-bold shadow-lg shadow-cyan-500/20">
                   <Tv className="h-5 w-5" />
                 </div>
@@ -194,26 +188,7 @@ function StudioShell() {
           />
         ) : (
           <Routes>
-            <Route
-              path="/"
-              element={
-                <NewsroomDashboard
-                  scripts={scripts}
-                  activeScriptId={activeScriptId}
-                  setActiveScriptId={setActiveScriptId}
-                />
-              }
-            />
-            <Route
-              path="/dashboard"
-              element={
-                <NewsroomDashboard
-                  scripts={scripts}
-                  activeScriptId={activeScriptId}
-                  setActiveScriptId={setActiveScriptId}
-                />
-              }
-            />
+            <Route path="/" element={<Navigate to="/prompter" replace />} />
             <Route
               path="/scripts"
               element={
@@ -230,12 +205,6 @@ function StudioShell() {
             <Route
               path="/scripts/editor/:id"
               element={<ScriptEditorPage scripts={scripts} onRefresh={loadScripts} />}
-            />
-            <Route
-              path="/rundown"
-              element={
-                <RundownPage scripts={scripts} setActiveScriptId={setActiveScriptId} />
-              }
             />
             <Route
               path="/operator"
@@ -272,7 +241,7 @@ function StudioShell() {
               element={<StudioRemote roomId={roomId} setRoomId={setRoomId} scripts={scripts} />}
             />
             <Route path="/settings" element={<SettingsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/prompter" replace />} />
           </Routes>
         )}
       </main>
