@@ -435,6 +435,14 @@ export default function StudioPrompter({
           setExternalDisplayName(`${label} (${ext.width}×${ext.height})`);
           win.moveTo(ext.availLeft, ext.availTop);
           win.resizeTo(ext.availWidth, ext.availHeight);
+          setTimeout(() => {
+            try {
+              win.moveTo(ext.availLeft, ext.availTop);
+              win.resizeTo(ext.availWidth, ext.availHeight);
+            } catch {
+              // ignore
+            }
+          }, 300);
         }
       }
     } catch {
@@ -744,24 +752,33 @@ export default function StudioPrompter({
             </div>
 
             {isExternalMode && !isFullscreen && (
-              <button
-                onClick={toggleFullscreen}
-                className="absolute left-4 top-3 z-20 inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-200 opacity-60 transition hover:opacity-100"
-                title="Enter Fullscreen on External Monitor"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-                Fullscreen
-              </button>
+              <div className="absolute left-4 top-3 z-20 flex items-center gap-2 opacity-70 transition hover:opacity-100">
+                <button
+                  onClick={toggleFullscreen}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900/90 px-3 py-1.5 text-xs font-medium text-zinc-200"
+                  title="Enter Fullscreen on External Monitor"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  Fullscreen
+                </button>
+                <button
+                  onClick={() => setMirrorX((m) => !m)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                    mirrorX
+                      ? 'border-cyan-500 bg-cyan-500/20 text-cyan-300'
+                      : 'border-zinc-700 bg-zinc-900/90 text-zinc-200'
+                  }`}
+                  title="Toggle Mirror X"
+                >
+                  <FlipHorizontal className="h-3.5 w-3.5" />
+                  Mirror X
+                </button>
+              </div>
             )}
 
             <div
               ref={scrollContainerRef}
               onScroll={handleManualScroll}
-              style={{
-                transform: isExternalMode
-                  ? `scale(${mirrorX ? -1 : 1}, ${mirrorY ? -1 : 1})`
-                  : 'none',
-              }}
               className={
                 isExternalMode
                   ? 'studio-scroll h-full w-full overflow-y-auto overflow-x-hidden px-8 py-[28vh] sm:px-16'
@@ -770,7 +787,14 @@ export default function StudioPrompter({
             >
               {activeScript ? (
                 <div
-                  style={{ fontSize: `${fontSize}px`, lineHeight }}
+                  style={{
+                    fontSize: `${fontSize}px`,
+                    lineHeight,
+                    transform: isExternalMode
+                      ? `scale(${mirrorX ? -1 : 1}, ${mirrorY ? -1 : 1})`
+                      : 'none',
+                    transformOrigin: 'center center',
+                  }}
                   className="mx-auto w-full max-w-5xl space-y-8 font-medium tracking-wide text-zinc-50 font-malayalam"
                 >
                   {parsedParagraphs.map((tokens, pIdx) => (
