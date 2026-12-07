@@ -13,6 +13,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { getStudioSocket } from '../services/socket';
+import { api } from '../services/api';
 
 export default function StudioRemote({ roomId, setRoomId, scripts }) {
   const [state, setState] = useState({
@@ -58,6 +59,27 @@ export default function StudioRemote({ roomId, setRoomId, scripts }) {
   const sendCommand = (command, payload = {}) => {
     const socket = getStudioSocket();
     socket.emit('remote-command', { roomId, command, payload });
+
+    const patch = {};
+    if (command === 'TOGGLE_PLAY') patch.isPlaying = !state.isPlaying;
+    else if (command === 'SET_SPEED') patch.speed = Math.max(10, Math.min(180, Number(payload.speed) || state.speed));
+    else if (command === 'SET_FONT_SIZE') patch.fontSize = Math.max(24, Math.min(96, Number(payload.fontSize) || state.fontSize));
+    else if (command === 'TOGGLE_MIRROR_X') patch.mirrorX = !state.mirrorX;
+    else if (command === 'TOGGLE_MIRROR_Y') patch.mirrorY = !state.mirrorY;
+    else if (command === 'RESET_SCROLL') {
+      patch.isPlaying = false;
+      patch.progress = 0;
+      patch.resetSeq = Date.now();
+    } else if (command === 'SELECT_SCRIPT' && payload.scriptId) {
+      patch.scriptId = payload.scriptId;
+      patch.isPlaying = false;
+      patch.progress = 0;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      setState((prev) => ({ ...prev, ...patch }));
+      api.updateControlState(patch);
+    }
   };
 
   const remotePopoutUrl = `${window.location.origin}/?mode=remote&room=${encodeURIComponent(roomId)}`;

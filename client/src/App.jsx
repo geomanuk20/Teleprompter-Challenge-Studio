@@ -1,32 +1,61 @@
 import { useState, useEffect } from 'react';
 import {
+  BrowserRouter,
+  Routes,
+  Route,
+  NavLink,
+  Navigate,
+  useNavigate,
+} from 'react-router-dom';
+import {
+  LayoutDashboard,
   Tv,
   FileText,
-  Shield,
+  ListOrdered,
+  Sliders,
+  Smartphone,
+  Settings,
 } from 'lucide-react';
 import { useStudioStore } from './store/useStudioStore';
+import NewsroomDashboard from './components/NewsroomDashboard';
 import StudioPrompter from './components/StudioPrompter';
 import ScriptManager from './components/ScriptManager';
+import ScriptEditorPage from './components/ScriptEditorPage';
+import RundownPage from './components/RundownPage';
 import AdminControl from './components/AdminControl';
+import StudioRemote from './components/StudioRemote';
+import SettingsPage from './components/SettingsPage';
 
-const TABS = [
-  { id: 'prompter', label: 'Studio Prompter', icon: Tv },
-  { id: 'scripts', label: 'News Scripts', icon: FileText },
-  { id: 'admin', label: 'Admin', icon: Shield },
+const NAV_ITEMS = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/prompter', label: 'Prompter', icon: Tv },
+  { to: '/operator', label: 'Operator', icon: Sliders },
+  { to: '/scripts', label: 'Scripts', icon: FileText },
+  { to: '/rundown', label: 'Rundown', icon: ListOrdered },
+  { to: '/remote', label: 'Remote', icon: Smartphone },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-export default function App() {
+function StudioShell() {
+  const navigate = useNavigate();
   const params = new URLSearchParams(window.location.search);
   const isExternalMode = params.get('mode') === 'external';
-  const initialMode = params.get('mode') === 'admin' ? 'admin' : 'prompter';
+  const queryMode = params.get('mode');
   const initialRoom = (params.get('room') || 'STUDIO-1').toUpperCase();
 
-  const [activeTab, setActiveTab] = useState(initialMode);
-  const [roomId] = useState(initialRoom);
+  const [roomId, setRoomId] = useState(initialRoom);
   const [candidates] = useState([]);
   const [activeCandidateId, setActiveCandidateId] = useState('');
 
   const { scripts, activeScriptId, setActiveScriptId, loading, loadScripts } = useStudioStore();
+
+  useEffect(() => {
+    if (queryMode === 'admin') {
+      navigate('/operator', { replace: true });
+    } else if (queryMode === 'remote') {
+      navigate('/remote', { replace: true });
+    }
+  }, [queryMode, navigate]);
 
   useEffect(() => {
     loadScripts();
@@ -51,90 +80,152 @@ export default function App() {
 
   return (
     <div className={isExternalMode ? 'h-screen bg-black text-zinc-100' : 'min-h-screen bg-zinc-950 text-zinc-100'}>
-      {/* Top Broadcast Navigation (hidden on External Monitor mode) */}
       {!isExternalMode && (
-      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-zinc-950 font-bold shadow-lg shadow-cyan-500/20">
-              <Tv className="h-5 w-5" />
-            </div>
-            <div>
+        <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <NavLink to="/" className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-zinc-950 font-bold shadow-lg shadow-cyan-500/20">
+                <Tv className="h-5 w-5" />
+              </div>
               <h1 className="text-sm font-bold tracking-tight text-zinc-100 sm:text-base">
                 Teleprompter Challenge Studio
               </h1>
-            </div>
-          </div>
+            </NavLink>
 
-          <nav className="flex flex-wrap items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-cyan-500 text-zinc-950 shadow-sm'
-                      : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      </header>
+            <nav className="flex flex-wrap items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                        isActive
+                          ? 'bg-cyan-500 text-zinc-950 shadow-sm'
+                          : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                      }`
+                    }
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </div>
+        </header>
       )}
 
-      {/* Main Content */}
       <main className={isExternalMode ? 'h-screen w-screen overflow-hidden' : 'mx-auto max-w-7xl px-4 py-6'}>
         {loading ? (
           <div className="flex h-64 items-center justify-center text-sm text-zinc-400">
             Loading Studio Workspace…
           </div>
+        ) : isExternalMode ? (
+          <StudioPrompter
+            scripts={scripts}
+            candidates={candidates}
+            activeScriptId={activeScriptId}
+            setActiveScriptId={setActiveScriptId}
+            activeCandidateId={activeCandidateId}
+            setActiveCandidateId={setActiveCandidateId}
+            roomId={roomId}
+            isExternalMode
+            onEvaluationSaved={loadScripts}
+          />
         ) : (
-          <>
-            {activeTab === 'prompter' && (
-              <StudioPrompter
-                scripts={scripts}
-                candidates={candidates}
-                activeScriptId={activeScriptId}
-                setActiveScriptId={setActiveScriptId}
-                activeCandidateId={activeCandidateId}
-                setActiveCandidateId={setActiveCandidateId}
-                roomId={roomId}
-                isExternalMode={isExternalMode}
-                onEvaluationSaved={() => {
-                  loadScripts();
-                }}
-              />
-            )}
-
-            {activeTab === 'scripts' && (
-              <ScriptManager
-                scripts={scripts}
-                onRefresh={loadScripts}
-                onLoadInPrompter={(id) => {
-                  setActiveScriptId(id);
-                  setActiveTab('prompter');
-                }}
-              />
-            )}
-
-            {activeTab === 'admin' && (
-              <AdminControl
-                scripts={scripts}
-                activeScriptId={activeScriptId}
-                setActiveScriptId={setActiveScriptId}
-              />
-            )}
-          </>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <NewsroomDashboard
+                  scripts={scripts}
+                  activeScriptId={activeScriptId}
+                  setActiveScriptId={setActiveScriptId}
+                />
+              }
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <NewsroomDashboard
+                  scripts={scripts}
+                  activeScriptId={activeScriptId}
+                  setActiveScriptId={setActiveScriptId}
+                />
+              }
+            />
+            <Route
+              path="/scripts"
+              element={
+                <ScriptManager
+                  scripts={scripts}
+                  onRefresh={loadScripts}
+                  onLoadInPrompter={(id) => {
+                    setActiveScriptId(id);
+                    navigate('/prompter');
+                  }}
+                />
+              }
+            />
+            <Route
+              path="/scripts/editor/:id"
+              element={<ScriptEditorPage scripts={scripts} onRefresh={loadScripts} />}
+            />
+            <Route
+              path="/rundown"
+              element={
+                <RundownPage scripts={scripts} setActiveScriptId={setActiveScriptId} />
+              }
+            />
+            <Route
+              path="/operator"
+              element={
+                <AdminControl
+                  scripts={scripts}
+                  activeScriptId={activeScriptId}
+                  setActiveScriptId={setActiveScriptId}
+                />
+              }
+            />
+            <Route
+              path="/admin"
+              element={<Navigate to="/operator" replace />}
+            />
+            <Route
+              path="/prompter"
+              element={
+                <StudioPrompter
+                  scripts={scripts}
+                  candidates={candidates}
+                  activeScriptId={activeScriptId}
+                  setActiveScriptId={setActiveScriptId}
+                  activeCandidateId={activeCandidateId}
+                  setActiveCandidateId={setActiveCandidateId}
+                  roomId={roomId}
+                  onEvaluationSaved={loadScripts}
+                />
+              }
+            />
+            <Route
+              path="/remote"
+              element={<StudioRemote roomId={roomId} setRoomId={setRoomId} scripts={scripts} />}
+            />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         )}
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <StudioShell />
+    </BrowserRouter>
   );
 }
