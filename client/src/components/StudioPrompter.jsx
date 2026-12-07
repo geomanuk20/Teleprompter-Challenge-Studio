@@ -400,7 +400,17 @@ export default function StudioPrompter({
   );
 
   const openExternalMonitor = async () => {
-    const url = `${window.location.origin}/?mode=external`;
+    // Sync current active script & prompter settings so External Monitor matches immediately
+    broadcastControlPatch({
+      scriptId: activeScript?._id || '',
+      isPlaying,
+      speed,
+      fontSize,
+      mirrorX,
+      mirrorY,
+    });
+
+    const url = `${window.location.origin}/prompter?mode=external`;
     const cached = extScreenRef.current;
     const fallbackLeft = (window.screen.availLeft || 0) + (window.screen.availWidth || window.screen.width || 1280);
     const left = cached ? cached.availLeft : fallbackLeft;
@@ -752,7 +762,11 @@ export default function StudioPrompter({
                   ? `scale(${mirrorX ? -1 : 1}, ${mirrorY ? -1 : 1})`
                   : 'none',
               }}
-              className="studio-scroll h-full overflow-y-auto overflow-x-hidden px-6 py-36 sm:px-12"
+              className={
+                isExternalMode
+                  ? 'studio-scroll h-full w-full overflow-y-auto overflow-x-hidden px-8 py-[28vh] sm:px-16'
+                  : 'studio-scroll h-full overflow-y-auto overflow-x-hidden px-6 py-36 sm:px-12'
+              }
             >
               {activeScript ? (
                 <div
