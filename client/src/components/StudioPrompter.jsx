@@ -487,6 +487,36 @@ export default function StudioPrompter({
     return () => clearInterval(timer);
   }, [isExternalMode]);
 
+  // When running in External Monitor mode, report screen name/resolution back to Studio
+  useEffect(() => {
+    if (!isExternalMode) return;
+    const reportExternalScreen = async () => {
+      let label = `External Monitor (${window.screen.width}×${window.screen.height})`;
+      try {
+        if ('getScreenDetails' in window) {
+          const perm = await navigator.permissions?.query({ name: 'window-management' }).catch(() => null);
+          if (!perm || perm.state === 'granted') {
+            const details = await window.getScreenDetails();
+            const cur = details.currentScreen;
+            if (cur) {
+              label = `${cur.label?.trim() || 'External Display'} (${cur.width}×${cur.height})`;
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+      api.updateControlState({
+        externalMonitorName: label,
+        externalMonitorSeenAt: Date.now(),
+      });
+    };
+
+    reportExternalScreen();
+    const hb = setInterval(reportExternalScreen, 3000);
+    return () => clearInterval(hb);
+  }, [isExternalMode]);
+
   const fullScreenHandle = useFullScreenHandle();
 
   const toggleFullscreen = useCallback(() => {

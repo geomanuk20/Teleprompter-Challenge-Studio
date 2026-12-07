@@ -14,6 +14,8 @@ const controlSchema = new mongoose.Schema(
     progress: { type: Number, default: 0 },
     deviceName: { type: String, default: '' },
     deviceSeenAt: { type: Number, default: 0 },
+    externalMonitorName: { type: String, default: '' },
+    externalMonitorSeenAt: { type: Number, default: 0 },
     version: { type: Number, default: 1 },
     updatedAtMs: { type: Number, default: () => Date.now() },
   },
@@ -33,6 +35,8 @@ let memoryState = {
   progress: 0,
   deviceName: '',
   deviceSeenAt: 0,
+  externalMonitorName: '',
+  externalMonitorSeenAt: 0,
   version: 1,
   updatedAtMs: Date.now(),
 };
@@ -48,6 +52,8 @@ const ALLOWED_FIELDS = [
   'progress',
   'deviceName',
   'deviceSeenAt',
+  'externalMonitorName',
+  'externalMonitorSeenAt',
 ];
 
 const router = Router();

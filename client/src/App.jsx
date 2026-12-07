@@ -91,9 +91,17 @@ function StudioShell() {
     const checkDevices = async () => {
       const { internalName, externalName } = await detectConnectedDisplays();
       setInternalDisplayName(internalName);
-      setExternalDisplayName(externalName);
 
       const ctrl = await api.getControlState();
+      const activeExternalWindow =
+        ctrl?.externalMonitorName &&
+        ctrl?.externalMonitorSeenAt &&
+        Date.now() - ctrl.externalMonitorSeenAt < 10000
+          ? ctrl.externalMonitorName
+          : '';
+
+      setExternalDisplayName(externalName || activeExternalWindow);
+
       if (ctrl?.deviceName && ctrl?.deviceSeenAt && Date.now() - ctrl.deviceSeenAt < 15000) {
         setRemoteDeviceName(ctrl.deviceName);
       } else {
