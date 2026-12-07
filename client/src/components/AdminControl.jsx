@@ -14,25 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useSmoothWheelScroll } from '../hooks/useSmoothWheelScroll';
-
-function getDeviceName() {
-  if (typeof navigator === 'undefined') return 'Admin Device';
-  const ua = navigator.userAgent || '';
-  let os = 'Desktop';
-  if (/iPhone/i.test(ua)) os = 'iPhone';
-  else if (/iPad/i.test(ua)) os = 'iPad';
-  else if (/Android/i.test(ua)) os = 'Android';
-  else if (/Macintosh/i.test(ua)) os = 'Mac';
-  else if (/Windows/i.test(ua)) os = 'Windows';
-
-  let browser = '';
-  if (/CriOS|Chrome/i.test(ua) && !/Edg/i.test(ua)) browser = 'Chrome';
-  else if (/Safari/i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
-  else if (/Firefox/i.test(ua)) browser = 'Firefox';
-  else if (/Edg/i.test(ua)) browser = 'Edge';
-
-  return browser ? `${os} (${browser})` : os;
-}
+import { getDeviceName } from '../utils/device';
 
 export default function AdminControl({ scripts, activeScriptId, setActiveScriptId }) {
   const [control, setControl] = useState({

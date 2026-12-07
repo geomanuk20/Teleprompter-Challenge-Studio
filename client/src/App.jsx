@@ -15,8 +15,11 @@ import {
   Sliders,
   Smartphone,
   Settings,
+  Monitor,
 } from 'lucide-react';
 import { useStudioStore } from './store/useStudioStore';
+import { api } from './services/api';
+import { detectExternalDisplay } from './utils/device';
 import NewsroomDashboard from './components/NewsroomDashboard';
 import StudioPrompter from './components/StudioPrompter';
 import ScriptManager from './components/ScriptManager';
@@ -46,6 +49,8 @@ function StudioShell() {
   const [roomId, setRoomId] = useState(initialRoom);
   const [candidates] = useState([]);
   const [activeCandidateId, setActiveCandidateId] = useState('');
+  const [externalDisplayName, setExternalDisplayName] = useState('');
+  const [remoteDeviceName, setRemoteDeviceName] = useState('');
 
   const { scripts, activeScriptId, setActiveScriptId, loading, loadScripts } = useStudioStore();
 
@@ -78,19 +83,55 @@ function StudioShell() {
     };
   }, [loadScripts]);
 
+  // Detect connected HDMI external display & remote external device name globally
+  useEffect(() => {
+    if (isExternalMode) return;
+
+    const checkDevices = async () => {
+      const displayName = await detectExternalDisplay();
+      setExternalDisplayName(displayName);
+
+      const ctrl = await api.getControlState();
+      if (ctrl?.deviceName && ctrl?.deviceSeenAt && Date.now() - ctrl.deviceSeenAt < 15000) {
+        setRemoteDeviceName(ctrl.deviceName);
+      } else {
+        setRemoteDeviceName('');
+      }
+    };
+
+    checkDevices();
+    const timer = setInterval(checkDevices, 3000);
+    return () => clearInterval(timer);
+  }, [isExternalMode]);
+
   return (
     <div className={isExternalMode ? 'h-screen bg-black text-zinc-100' : 'min-h-screen bg-zinc-950 text-zinc-100'}>
       {!isExternalMode && (
         <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <NavLink to="/" className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-zinc-950 font-bold shadow-lg shadow-cyan-500/20">
-                <Tv className="h-5 w-5" />
-              </div>
-              <h1 className="text-sm font-bold tracking-tight text-zinc-100 sm:text-base">
-                Teleprompter Challenge Studio
-              </h1>
-            </NavLink>
+            <div className="flex items-center gap-3">
+              <NavLink to="/" className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-zinc-950 font-bold shadow-lg shadow-cyan-500/20">
+                  <Tv className="h-5 w-5" />
+                </div>
+                <h1 className="text-sm font-bold tracking-tight text-zinc-100 sm:text-base">
+                  Teleprompter Challenge Studio
+                </h1>
+              </NavLink>
+
+              {externalDisplayName && (
+                <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 md:inline-flex">
+                  <Monitor className="h-3 w-3" />
+                  {externalDisplayName}
+                </span>
+              )}
+              {remoteDeviceName && (
+                <span className="hidden items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-300 md:inline-flex">
+                  <Smartphone className="h-3 w-3" />
+                  {remoteDeviceName}
+                </span>
+              )}
+            </div>
 
             <nav className="flex flex-wrap items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1">
               {NAV_ITEMS.map((item) => {

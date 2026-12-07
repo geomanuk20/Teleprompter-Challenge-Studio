@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { getStudioSocket } from '../services/socket';
 import { api } from '../services/api';
+import { getDeviceName } from '../utils/device';
 
 export default function StudioRemote({ roomId, setRoomId, scripts }) {
   const [state, setState] = useState({
@@ -49,7 +50,15 @@ export default function StudioRemote({ roomId, setRoomId, scripts }) {
     socket.on('room-peers', onRoomPeers);
     socket.on('remote-command', onRemoteCommand);
 
+    const deviceName = getDeviceName();
+    const sendHeartbeat = () => {
+      api.updateControlState({ deviceName, deviceSeenAt: Date.now() });
+    };
+    sendHeartbeat();
+    const hb = setInterval(sendHeartbeat, 5000);
+
     return () => {
+      clearInterval(hb);
       socket.off('studio-state', onStudioState);
       socket.off('room-peers', onRoomPeers);
       socket.off('remote-command', onRemoteCommand);
@@ -77,8 +86,9 @@ export default function StudioRemote({ roomId, setRoomId, scripts }) {
     }
 
     if (Object.keys(patch).length > 0) {
-      setState((prev) => ({ ...prev, ...patch }));
-      api.updateControlState(patch);
+      const withDevice = { ...patch, deviceName: getDeviceName(), deviceSeenAt: Date.now() };
+      setState((prev) => ({ ...prev, ...withDevice }));
+      api.updateControlState(withDevice);
     }
   };
 
