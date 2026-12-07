@@ -125,11 +125,19 @@ export function getDbMode() {
   return useMongo ? 'mongodb' : 'json-fallback';
 }
 
+function isMongoReady() {
+  return useMongo && mongoose.connection.readyState === 1;
+}
+
 function makeCollectionApi(model, key) {
   return {
     async list(filter = {}) {
-      if (useMongo) {
-        return model.find(filter).sort({ createdAt: -1 }).lean();
+      if (isMongoReady()) {
+        try {
+          return await model.find(filter).sort({ createdAt: -1 }).lean();
+        } catch (err) {
+          console.warn(`[DB] Mongo list failed (${err.message}); using local fallback.`);
+        }
       }
       const db = readLocalDb();
       let items = [...(db[key] || [])];
@@ -142,17 +150,25 @@ function makeCollectionApi(model, key) {
     },
 
     async getById(id) {
-      if (useMongo) {
-        return model.findById(id).lean();
+      if (isMongoReady()) {
+        try {
+          return await model.findById(id).lean();
+        } catch (err) {
+          console.warn(`[DB] Mongo getById failed (${err.message}); using local fallback.`);
+        }
       }
       const db = readLocalDb();
       return (db[key] || []).find((item) => item._id === id) || null;
     },
 
     async create(payload) {
-      if (useMongo) {
-        const doc = await model.create(payload);
-        return doc.toObject();
+      if (isMongoReady()) {
+        try {
+          const doc = await model.create(payload);
+          return doc.toObject();
+        } catch (err) {
+          console.warn(`[DB] Mongo create failed (${err.message}); using local fallback.`);
+        }
       }
       const db = readLocalDb();
       const now = new Date().toISOString();
@@ -169,10 +185,14 @@ function makeCollectionApi(model, key) {
     },
 
     async update(id, payload) {
-      if (useMongo) {
-        return model
-          .findByIdAndUpdate(id, payload, { new: true, runValidators: true })
-          .lean();
+      if (isMongoReady()) {
+        try {
+          return await model
+            .findByIdAndUpdate(id, payload, { new: true, runValidators: true })
+            .lean();
+        } catch (err) {
+          console.warn(`[DB] Mongo update failed (${err.message}); using local fallback.`);
+        }
       }
       const db = readLocalDb();
       const list = db[key] || [];
@@ -189,8 +209,12 @@ function makeCollectionApi(model, key) {
     },
 
     async remove(id) {
-      if (useMongo) {
-        return model.findByIdAndDelete(id).lean();
+      if (isMongoReady()) {
+        try {
+          return await model.findByIdAndDelete(id).lean();
+        } catch (err) {
+          console.warn(`[DB] Mongo remove failed (${err.message}); using local fallback.`);
+        }
       }
       const db = readLocalDb();
       const list = db[key] || [];
