@@ -122,19 +122,19 @@ function StudioShell() {
               </NavLink>
 
               {internalDisplayName && (
-                <span className="hidden items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-300 md:inline-flex">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-300">
                   <Monitor className="h-3 w-3" />
                   Int: {internalDisplayName}
                 </span>
               )}
               {externalDisplayName && (
-                <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 md:inline-flex">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
                   <Monitor className="h-3 w-3" />
                   Ext: {externalDisplayName}
                 </span>
               )}
               {remoteDeviceName && (
-                <span className="hidden items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-300 md:inline-flex">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-300">
                   <Smartphone className="h-3 w-3" />
                   {remoteDeviceName}
                 </span>

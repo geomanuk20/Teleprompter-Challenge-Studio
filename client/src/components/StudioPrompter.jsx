@@ -75,6 +75,7 @@ export default function StudioPrompter({
   const lastControlUpdatedRef = useRef(0);
   const lastControlVersionRef = useRef(0);
   const lastResetSeqRef = useRef(0);
+  const extScreenRef = useRef(null);
 
   // Sync speechLang with activeScript language
   useEffect(() => {
@@ -400,8 +401,13 @@ export default function StudioPrompter({
 
   const openExternalMonitor = async () => {
     const url = `${window.location.origin}/?mode=external`;
+    const cached = extScreenRef.current;
     const fallbackLeft = (window.screen.availLeft || 0) + (window.screen.availWidth || window.screen.width || 1280);
-    const features = `popup=yes,left=${fallbackLeft},top=0,width=1280,height=720`;
+    const left = cached ? cached.availLeft : fallbackLeft;
+    const top = cached ? cached.availTop : 0;
+    const width = cached ? cached.availWidth : 1280;
+    const height = cached ? cached.availHeight : 720;
+    const features = `popup=yes,left=${left},top=${top},width=${width},height=${height}`;
 
     // Open synchronously inside click handler so popup blockers never block it
     const win = window.open(url, 'teleprompter-external-monitor', features);
@@ -414,6 +420,7 @@ export default function StudioPrompter({
           details.screens.find((s) => !s.isInternal) ||
           details.screens.find((s) => s !== details.currentScreen);
         if (ext) {
+          extScreenRef.current = ext;
           const label = ext.label?.trim() || 'External Display';
           setExternalDisplayName(`${label} (${ext.width}×${ext.height})`);
           win.moveTo(ext.availLeft, ext.availTop);
@@ -440,6 +447,7 @@ export default function StudioPrompter({
               details.screens.find((s) => !s.isInternal) ||
               details.screens.find((s) => s !== details.currentScreen);
             if (ext) {
+              extScreenRef.current = ext;
               const label = ext.label?.trim() || 'External Display';
               setExternalDisplayName(`${label} (${ext.width}×${ext.height})`);
               return;
@@ -449,6 +457,7 @@ export default function StudioPrompter({
       } catch {
         // ignore
       }
+      extScreenRef.current = null;
       if (window.screen?.isExtended) {
         setExternalDisplayName('External HDMI Display');
       } else {
