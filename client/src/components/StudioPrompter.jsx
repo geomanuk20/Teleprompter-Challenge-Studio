@@ -373,7 +373,24 @@ export default function StudioPrompter({
     let channel;
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel('teleprompter_control');
-      channel.onmessage = (e) => applyControlState(e.data, false);
+      channel.onmessage = (e) => {
+        if (e.data?.type === 'REQUEST_SYNC' && !isExternalMode) {
+          channel.postMessage({
+            scriptId: activeScriptIdRef.current,
+            isPlaying,
+            speed,
+            fontSize,
+            mirrorX,
+            mirrorY,
+            updatedAtMs: Date.now(),
+          });
+          return;
+        }
+        applyControlState(e.data, false);
+      };
+      if (isExternalMode) {
+        channel.postMessage({ type: 'REQUEST_SYNC' });
+      }
     }
 
     const onStorage = (e) => {

@@ -11,6 +11,7 @@ export default function SettingsPage() {
   const [savedMsg, setSavedMsg] = useState('');
   const [displays, setDisplays] = useState({ internalName: '', externalName: '' });
   const [allScreens, setAllScreens] = useState([]);
+  const [monitorError, setMonitorError] = useState('');
 
   const refreshDisplays = async (requestPermission = false) => {
     if (requestPermission && 'getScreenDetails' in window) {
@@ -49,8 +50,7 @@ export default function SettingsPage() {
   }, []);
 
   const handleConnectExternalMonitor = async (targetScreen = null) => {
-    await api.updateControlState({ speed, fontSize, mirrorX, mirrorY });
-
+    setMonitorError('');
     const url = `${window.location.origin}/prompter?mode=external`;
     const fallbackLeft =
       (window.screen.availLeft || 0) + (window.screen.availWidth || window.screen.width || 1280);
@@ -59,12 +59,19 @@ export default function SettingsPage() {
     const width = targetScreen ? targetScreen.availWidth : 1280;
     const height = targetScreen ? targetScreen.availHeight : 720;
 
+    // Must call window.open synchronously inside click handler so browser never blocks popup
     const win = window.open(
       url,
       'teleprompter-external-monitor',
       `popup=yes,left=${left},top=${top},width=${width},height=${height}`
     );
-    if (!win) return;
+
+    if (!win) {
+      setMonitorError('Popup was blocked by your browser. Please allow popups for this site and click again.');
+      return;
+    }
+
+    api.updateControlState({ speed, fontSize, mirrorX, mirrorY });
 
     if (!targetScreen && 'getScreenDetails' in window) {
       try {
@@ -183,6 +190,11 @@ export default function SettingsPage() {
             <ExternalLink className="h-4 w-4" />
             Connect External Monitor (HDMI)
           </button>
+          {monitorError && (
+            <p className="mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              {monitorError}
+            </p>
+          )}
         </div>
       </div>
 
