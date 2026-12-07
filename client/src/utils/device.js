@@ -1,3 +1,5 @@
+const DISPLAYS_CACHE_KEY = 'teleprompter_displays_v1';
+
 export function getDeviceName() {
   if (typeof navigator === 'undefined') return 'External Device';
   const ua = navigator.userAgent || '';
@@ -17,10 +19,16 @@ export function getDeviceName() {
   return browser ? `${os} (${browser})` : os;
 }
 
-export async function detectConnectedDisplays() {
+export function formatScreenLabel(screen, fallback) {
+  if (!screen) return fallback;
+  const label = screen.label?.trim() || fallback;
+  return `${label} (${screen.width}×${screen.height})`;
+}
+
+export async function detectConnectedDisplays(interactive = false) {
   const fallbackInternal =
     typeof window !== 'undefined' && window.screen
-      ? `Internal (${window.screen.width}×${window.screen.height})`
+      ? `${getDeviceName()} (${window.screen.width}×${window.screen.height})`
       : 'Internal Display';
 
   try {
@@ -28,7 +36,8 @@ export async function detectConnectedDisplays() {
       const perm = await navigator.permissions
         ?.query({ name: 'window-management' })
         .catch(() => null);
-      if (!perm || perm.state === 'granted') {
+
+      if (interactive || !perm || perm.state === 'granted') {
         const details = await window.getScreenDetails();
         const internalScreen =
           details.screens.find((s) => s.isInternal) || details.currentScreen;
@@ -36,15 +45,28 @@ export async function detectConnectedDisplays() {
           details.screens.find((s) => !s.isInternal) ||
           details.screens.find((s) => s !== details.currentScreen);
 
-        const internalName = internalScreen
-          ? `${internalScreen.label?.trim() || 'Internal Display'} (${internalScreen.width}×${internalScreen.height})`
-          : fallbackInternal;
+        const result = {
+          internalName: formatScreenLabel(internalScreen, fallbackInternal),
+          externalName: externalScreen
+            ? formatScreenLabel(externalScreen, 'External HDMI Display')
+            : '',
+          needsPermission: false,
+        };
 
-        const externalName = externalScreen
-          ? `${externalScreen.label?.trim() || 'External Display'} (${externalScreen.width}×${externalScreen.height})`
-          : '';
+        try {
+          localStorage.setItem(DISPLAYS_CACHE_KEY, JSON.stringify(result));
+        } catch {
+          // ignore
+        }
+        return result;
+      }
 
-        return { internalName, externalName };
+      if (perm.state === 'prompt') {
+        return {
+          internalName: fallbackInternal,
+          externalName: window.screen?.isExtended ? 'External HDMI Display' : '',
+          needsPermission: true,
+        };
       }
     }
   } catch {
@@ -57,5 +79,6 @@ export async function detectConnectedDisplays() {
       typeof window !== 'undefined' && window.screen?.isExtended
         ? 'External HDMI Display'
         : '',
+    needsPermission: false,
   };
 }

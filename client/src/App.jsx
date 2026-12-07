@@ -105,7 +105,11 @@ function StudioShell() {
 
     checkDevices();
     const timer = setInterval(checkDevices, 3000);
-    return () => clearInterval(timer);
+    window.screen?.addEventListener?.('change', checkDevices);
+    return () => {
+      clearInterval(timer);
+      window.screen?.removeEventListener?.('change', checkDevices);
+    };
   }, [isExternalMode]);
 
   return (
@@ -124,16 +128,34 @@ function StudioShell() {
               </NavLink>
 
               {internalDisplayName && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-300">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await detectConnectedDisplays(true);
+                    setInternalDisplayName(res.internalName);
+                    if (res.externalName) setExternalDisplayName(res.externalName);
+                  }}
+                  title="Click to detect exact display hardware names"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/20"
+                >
                   <Monitor className="h-3 w-3" />
                   Int: {internalDisplayName}
-                </span>
+                </button>
               )}
               {externalDisplayName && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await detectConnectedDisplays(true);
+                    setInternalDisplayName(res.internalName);
+                    if (res.externalName) setExternalDisplayName(res.externalName);
+                  }}
+                  title="Click to refresh external display name"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20"
+                >
                   <Monitor className="h-3 w-3" />
                   Ext: {externalDisplayName}
-                </span>
+                </button>
               )}
               {remoteDeviceName && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-300">
