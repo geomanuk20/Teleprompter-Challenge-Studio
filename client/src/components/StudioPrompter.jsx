@@ -19,6 +19,7 @@ import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { useSmoothWheelScroll } from '../hooks/useSmoothWheelScroll';
 import { getStudioSocket } from '../services/socket';
 import { api } from '../services/api';
+import { openExternalDisplayWindow } from '../utils/device';
 
 function normalizeWord(w = '') {
   return w
@@ -431,7 +432,6 @@ export default function StudioPrompter({
   );
 
   const openExternalMonitor = async () => {
-    // Sync current active script & prompter settings so External Monitor matches immediately
     broadcastControlPatch({
       scriptId: activeScript?._id || '',
       isPlaying,
@@ -441,46 +441,15 @@ export default function StudioPrompter({
       mirrorY,
     });
 
-    const url = `${window.location.origin}/prompter?mode=external`;
-    const cached = extScreenRef.current;
-    const fallbackLeft = (window.screen.availLeft || 0) + (window.screen.availWidth || window.screen.width || 1280);
-    const left = cached ? cached.availLeft : fallbackLeft;
-    const top = cached ? cached.availTop : 0;
-    const width = cached ? cached.availWidth : 1280;
-    const height = cached ? cached.availHeight : 720;
-    const features = `popup=yes,left=${left},top=${top},width=${width},height=${height}`;
-
-    // Open synchronously inside click handler so popup blockers never block it
-    const win = window.open(url, 'teleprompter-external-monitor', features);
-    if (!win) return;
-
-    try {
-      if ('getScreenDetails' in window) {
-        const details = await window.getScreenDetails();
-        const ext =
-          details.screens.find((s) => !s.isInternal) ||
-          details.screens.find((s) => s !== details.currentScreen);
-        if (ext) {
-          extScreenRef.current = ext;
-          const label = ext.label?.trim() || 'External Display';
-          setExternalDisplayName(`${label} (${ext.width}×${ext.height})`);
-          win.moveTo(ext.availLeft, ext.availTop);
-          win.resizeTo(ext.availWidth, ext.availHeight);
-          setTimeout(() => {
-            try {
-              win.moveTo(ext.availLeft, ext.availTop);
-              win.resizeTo(ext.availWidth, ext.availHeight);
-            } catch {
-              // ignore
-            }
-          }, 300);
-        }
-      }
-    } catch {
-      // Safari or permission denied: user can drag the popup window onto the HDMI monitor
-    }
-
-    win.focus();
+    await openExternalDisplayWindow({
+      targetScreen: extScreenRef.current,
+      onBlocked: () => alert('Please allow browser popups to open the External Display.'),
+      onDetected: (ext) => {
+        extScreenRef.current = ext;
+        const label = ext.label?.trim() || 'External Display';
+        setExternalDisplayName(`${label} (${ext.width}×${ext.height})`);
+      },
+    });
   };
 
   // Detect connected HDMI external display automatically when extended
@@ -790,6 +759,7 @@ export default function StudioPrompter({
           {/* Teleprompter Viewport */}
           <div
             ref={prompterBoxRef}
+            onDoubleClick={isExternalMode ? toggleFullscreen : undefined}
             className={
               isExternalMode
                 ? 'relative h-screen w-screen overflow-hidden bg-black'

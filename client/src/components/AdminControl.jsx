@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useSmoothWheelScroll } from '../hooks/useSmoothWheelScroll';
-import { getDeviceName } from '../utils/device';
+import { getDeviceName, openExternalDisplayWindow } from '../utils/device';
 
 export default function AdminControl({ scripts, activeScriptId, setActiveScriptId }) {
   const [control, setControl] = useState({
@@ -251,15 +251,29 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
           </p>
         </div>
 
-        <a
-          href={adminPopoutUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-          Open in New Tab
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => {
+              sendPatch({ scriptId: activeScript?._id || '' });
+              openExternalDisplayWindow({
+                onBlocked: () => alert('Please allow browser popups to open the External Display.'),
+              });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open External Display
+          </button>
+          <a
+            href={adminPopoutUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open in New Tab
+          </a>
+        </div>
       </div>
 
       {/* Live Status */}

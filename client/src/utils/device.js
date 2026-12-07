@@ -82,3 +82,51 @@ export async function detectConnectedDisplays(interactive = false) {
     needsPermission: false,
   };
 }
+
+export async function openExternalDisplayWindow({ targetScreen = null, onBlocked, onDetected } = {}) {
+  const url = `${window.location.origin}/prompter?mode=external`;
+  const fallbackLeft =
+    (window.screen.availLeft || 0) + (window.screen.availWidth || window.screen.width || 1280);
+  const left = targetScreen ? targetScreen.availLeft : fallbackLeft;
+  const top = targetScreen ? targetScreen.availTop : 0;
+  const width = targetScreen ? targetScreen.availWidth : 1280;
+  const height = targetScreen ? targetScreen.availHeight : 720;
+
+  const win = window.open(
+    url,
+    'teleprompter-external-monitor',
+    `popup=yes,left=${left},top=${top},width=${width},height=${height}`
+  );
+
+  if (!win) {
+    if (onBlocked) onBlocked();
+    return null;
+  }
+
+  if (!targetScreen && 'getScreenDetails' in window) {
+    try {
+      const details = await window.getScreenDetails();
+      const ext =
+        details.screens.find((s) => !s.isInternal) ||
+        details.screens.find((s) => s !== details.currentScreen);
+      if (ext) {
+        if (onDetected) onDetected(ext);
+        win.moveTo(ext.availLeft, ext.availTop);
+        win.resizeTo(ext.availWidth, ext.availHeight);
+        setTimeout(() => {
+          try {
+            win.moveTo(ext.availLeft, ext.availTop);
+            win.resizeTo(ext.availWidth, ext.availHeight);
+          } catch {
+            // ignore
+          }
+        }, 300);
+      }
+    } catch {
+      // Safari or permission denied: user can drag popup onto HDMI monitor
+    }
+  }
+
+  win.focus();
+  return win;
+}
