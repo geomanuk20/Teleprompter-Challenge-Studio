@@ -11,6 +11,8 @@ import {
   Gauge,
   ExternalLink,
 } from 'lucide-react';
+import { FullScreen, useFullScreenHandle } from 'react-full-screen';
+import { useHotkeys } from 'react-hotkeys-hook';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { useSmoothWheelScroll } from '../hooks/useSmoothWheelScroll';
 import { getStudioSocket } from '../services/socket';
@@ -414,20 +416,81 @@ export default function StudioPrompter({
     win.focus();
   };
 
-  const toggleFullscreen = () => {
-    if (!stageRef.current) return;
-    if (!document.fullscreenElement) {
-      stageRef.current.requestFullscreen?.();
-      setIsFullscreen(true);
+  const fullScreenHandle = useFullScreenHandle();
+
+  const toggleFullscreen = useCallback(() => {
+    if (fullScreenHandle.active) {
+      fullScreenHandle.exit();
     } else {
-      document.exitFullscreen?.();
-      setIsFullscreen(false);
+      fullScreenHandle.enter();
     }
-  };
+  }, [fullScreenHandle]);
+
+  // Keyboard shortcuts via react-hotkeys-hook
+  useHotkeys(
+    'space',
+    (e) => {
+      e.preventDefault();
+      const next = !isPlaying;
+      setIsPlaying(next);
+      broadcastControlPatch({ isPlaying: next });
+    },
+    { enabled: !isExternalMode },
+    [isPlaying, broadcastControlPatch, isExternalMode]
+  );
+
+  useHotkeys(
+    'r',
+    () => {
+      handleReset();
+    },
+    { enabled: !isExternalMode }
+  );
+
+  useHotkeys(
+    'up',
+    (e) => {
+      e.preventDefault();
+      const next = Math.min(160, speed + 10);
+      setSpeed(next);
+      broadcastControlPatch({ speed: next });
+    },
+    { enabled: !isExternalMode },
+    [speed, broadcastControlPatch, isExternalMode]
+  );
+
+  useHotkeys(
+    'down',
+    (e) => {
+      e.preventDefault();
+      const next = Math.max(10, speed - 10);
+      setSpeed(next);
+      broadcastControlPatch({ speed: next });
+    },
+    { enabled: !isExternalMode },
+    [speed, broadcastControlPatch, isExternalMode]
+  );
+
+  useHotkeys(
+    'm',
+    () => {
+      const next = !mirrorX;
+      setMirrorX(next);
+      broadcastControlPatch({ mirrorX: next });
+    },
+    { enabled: !isExternalMode },
+    [mirrorX, broadcastControlPatch, isExternalMode]
+  );
+
+  useHotkeys('f', () => toggleFullscreen(), [toggleFullscreen]);
 
   const estimatedWpm = Math.round((speed / 45) * 130);
 
   return (
+    <FullScreen
+      handle={fullScreenHandle}
+      onChange={(state) => setIsFullscreen(state)}
+    >
     <div ref={stageRef} className={isExternalMode ? 'h-screen w-screen bg-black' : 'flex flex-col gap-4 bg-zinc-950'}>
       {/* Studio Top Bar (hidden on External Monitor) */}
       {!isExternalMode && (
@@ -659,7 +722,18 @@ export default function StudioPrompter({
               )}
             </div>
           </div>
+
+          {!isExternalMode && (
+            <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] text-zinc-500">
+              <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">Space</kbd> Start / Stop</span>
+              <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">R</kbd> Reset</span>
+              <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">↑</kbd> / <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">↓</kbd> Speed</span>
+              <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">M</kbd> Mirror External</span>
+              <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-300">F</kbd> Fullscreen</span>
+            </div>
+          )}
       </div>
     </div>
+    </FullScreen>
   );
 }

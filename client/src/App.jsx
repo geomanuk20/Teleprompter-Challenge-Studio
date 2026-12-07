@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Tv,
   FileText,
   Shield,
 } from 'lucide-react';
-import { api } from './services/api';
+import { useStudioStore } from './store/useStudioStore';
 import StudioPrompter from './components/StudioPrompter';
 import ScriptManager from './components/ScriptManager';
 import AdminControl from './components/AdminControl';
@@ -23,39 +23,23 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState(initialMode);
   const [roomId] = useState(initialRoom);
-  const [scripts, setScripts] = useState([]);
-  const [candidates, setCandidates] = useState([]);
-  const [activeScriptId, setActiveScriptId] = useState('');
+  const [candidates] = useState([]);
   const [activeCandidateId, setActiveCandidateId] = useState('');
-  const [loading, setLoading] = useState(true);
 
-  const loadAll = useCallback(async () => {
-    try {
-      const scriptList = await api.getScripts();
-      setScripts(scriptList);
-      setActiveScriptId((prev) => {
-        if (prev && scriptList.some((s) => s._id === prev)) return prev;
-        return scriptList[0]?._id || '';
-      });
-    } catch (err) {
-      console.error('Failed to load studio data:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { scripts, activeScriptId, setActiveScriptId, loading, loadScripts } = useStudioStore();
 
   useEffect(() => {
-    loadAll();
+    loadScripts();
 
     let channel;
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel('teleprompter_scripts');
-      channel.onmessage = () => loadAll();
+      channel.onmessage = () => loadScripts();
     }
 
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadAll();
+        loadScripts();
       }
     }, 2000);
 
@@ -63,7 +47,7 @@ export default function App() {
       clearInterval(timer);
       if (channel) channel.close();
     };
-  }, [loadAll]);
+  }, [loadScripts]);
 
   return (
     <div className={isExternalMode ? 'h-screen bg-black text-zinc-100' : 'min-h-screen bg-zinc-950 text-zinc-100'}>
@@ -125,7 +109,7 @@ export default function App() {
                 roomId={roomId}
                 isExternalMode={isExternalMode}
                 onEvaluationSaved={() => {
-                  loadAll();
+                  loadScripts();
                 }}
               />
             )}
@@ -133,7 +117,7 @@ export default function App() {
             {activeTab === 'scripts' && (
               <ScriptManager
                 scripts={scripts}
-                onRefresh={loadAll}
+                onRefresh={loadScripts}
                 onLoadInPrompter={(id) => {
                   setActiveScriptId(id);
                   setActiveTab('prompter');
