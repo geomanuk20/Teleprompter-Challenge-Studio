@@ -17,7 +17,12 @@ export function getDeviceName() {
   return browser ? `${os} (${browser})` : os;
 }
 
-export async function detectExternalDisplay() {
+export async function detectConnectedDisplays() {
+  const fallbackInternal =
+    typeof window !== 'undefined' && window.screen
+      ? `Internal (${window.screen.width}×${window.screen.height})`
+      : 'Internal Display';
+
   try {
     if ('getScreenDetails' in window) {
       const perm = await navigator.permissions
@@ -25,20 +30,32 @@ export async function detectExternalDisplay() {
         .catch(() => null);
       if (!perm || perm.state === 'granted') {
         const details = await window.getScreenDetails();
-        const ext =
+        const internalScreen =
+          details.screens.find((s) => s.isInternal) || details.currentScreen;
+        const externalScreen =
           details.screens.find((s) => !s.isInternal) ||
           details.screens.find((s) => s !== details.currentScreen);
-        if (ext) {
-          const label = ext.label?.trim() || 'External Display';
-          return `${label} (${ext.width}×${ext.height})`;
-        }
+
+        const internalName = internalScreen
+          ? `${internalScreen.label?.trim() || 'Internal Display'} (${internalScreen.width}×${internalScreen.height})`
+          : fallbackInternal;
+
+        const externalName = externalScreen
+          ? `${externalScreen.label?.trim() || 'External Display'} (${externalScreen.width}×${externalScreen.height})`
+          : '';
+
+        return { internalName, externalName };
       }
     }
   } catch {
-    // ignore
+    // ignore permission/API errors
   }
-  if (typeof window !== 'undefined' && window.screen?.isExtended) {
-    return 'External HDMI Display';
-  }
-  return '';
+
+  return {
+    internalName: fallbackInternal,
+    externalName:
+      typeof window !== 'undefined' && window.screen?.isExtended
+        ? 'External HDMI Display'
+        : '',
+  };
 }

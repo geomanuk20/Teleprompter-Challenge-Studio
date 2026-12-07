@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useStudioStore } from './store/useStudioStore';
 import { api } from './services/api';
-import { detectExternalDisplay } from './utils/device';
+import { detectConnectedDisplays } from './utils/device';
 import NewsroomDashboard from './components/NewsroomDashboard';
 import StudioPrompter from './components/StudioPrompter';
 import ScriptManager from './components/ScriptManager';
@@ -49,6 +49,7 @@ function StudioShell() {
   const [roomId, setRoomId] = useState(initialRoom);
   const [candidates] = useState([]);
   const [activeCandidateId, setActiveCandidateId] = useState('');
+  const [internalDisplayName, setInternalDisplayName] = useState('');
   const [externalDisplayName, setExternalDisplayName] = useState('');
   const [remoteDeviceName, setRemoteDeviceName] = useState('');
 
@@ -83,13 +84,14 @@ function StudioShell() {
     };
   }, [loadScripts]);
 
-  // Detect connected HDMI external display & remote external device name globally
+  // Detect connected internal & external HDMI displays + remote device name globally
   useEffect(() => {
     if (isExternalMode) return;
 
     const checkDevices = async () => {
-      const displayName = await detectExternalDisplay();
-      setExternalDisplayName(displayName);
+      const { internalName, externalName } = await detectConnectedDisplays();
+      setInternalDisplayName(internalName);
+      setExternalDisplayName(externalName);
 
       const ctrl = await api.getControlState();
       if (ctrl?.deviceName && ctrl?.deviceSeenAt && Date.now() - ctrl.deviceSeenAt < 15000) {
@@ -119,10 +121,16 @@ function StudioShell() {
                 </h1>
               </NavLink>
 
+              {internalDisplayName && (
+                <span className="hidden items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-300 md:inline-flex">
+                  <Monitor className="h-3 w-3" />
+                  Int: {internalDisplayName}
+                </span>
+              )}
               {externalDisplayName && (
                 <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 md:inline-flex">
                   <Monitor className="h-3 w-3" />
-                  {externalDisplayName}
+                  Ext: {externalDisplayName}
                 </span>
               )}
               {remoteDeviceName && (
