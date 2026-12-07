@@ -389,7 +389,12 @@ export default function StudioPrompter({
 
   const openExternalMonitor = async () => {
     const url = `${window.location.origin}/?mode=external`;
-    let features = 'popup=yes,width=1280,height=720';
+    const fallbackLeft = (window.screen.availLeft || 0) + (window.screen.availWidth || window.screen.width || 1280);
+    const features = `popup=yes,left=${fallbackLeft},top=0,width=1280,height=720`;
+
+    // Open synchronously inside click handler so popup blockers never block it
+    const win = window.open(url, 'teleprompter-external-monitor', features);
+    if (!win) return;
 
     try {
       if ('getScreenDetails' in window) {
@@ -398,15 +403,15 @@ export default function StudioPrompter({
           details.screens.find((s) => !s.isInternal) ||
           details.screens.find((s) => s !== details.currentScreen);
         if (ext) {
-          features = `popup=yes,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight}`;
+          win.moveTo(ext.availLeft, ext.availTop);
+          win.resizeTo(ext.availWidth, ext.availHeight);
         }
       }
     } catch {
-      // Permission denied or unsupported; open standard popup window to drag to HDMI monitor
+      // Safari or permission denied: user can drag the popup window onto the HDMI monitor
     }
 
-    const win = window.open(url, 'teleprompter-external-monitor', features);
-    win?.focus();
+    win.focus();
   };
 
   const toggleFullscreen = () => {
