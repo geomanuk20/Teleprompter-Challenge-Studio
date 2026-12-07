@@ -15,6 +15,25 @@ import {
 import { api } from '../services/api';
 import { useSmoothWheelScroll } from '../hooks/useSmoothWheelScroll';
 
+function getDeviceName() {
+  if (typeof navigator === 'undefined') return 'Admin Device';
+  const ua = navigator.userAgent || '';
+  let os = 'Desktop';
+  if (/iPhone/i.test(ua)) os = 'iPhone';
+  else if (/iPad/i.test(ua)) os = 'iPad';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Macintosh/i.test(ua)) os = 'Mac';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+
+  let browser = '';
+  if (/CriOS|Chrome/i.test(ua) && !/Edg/i.test(ua)) browser = 'Chrome';
+  else if (/Safari/i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
+  else if (/Firefox/i.test(ua)) browser = 'Firefox';
+  else if (/Edg/i.test(ua)) browser = 'Edge';
+
+  return browser ? `${os} (${browser})` : os;
+}
+
 export default function AdminControl({ scripts, activeScriptId, setActiveScriptId }) {
   const [control, setControl] = useState({
     isPlaying: false,
@@ -155,16 +174,25 @@ export default function AdminControl({ scripts, activeScriptId, setActiveScriptI
       };
     }
 
+    const deviceName = getDeviceName();
+    const sendHeartbeat = () => {
+      api.updateControlState({ deviceName, deviceSeenAt: Date.now() });
+    };
+    sendHeartbeat();
+    const heartbeatTimer = setInterval(sendHeartbeat, 5000);
+
     return () => {
       mounted = false;
       clearInterval(timer);
+      clearInterval(heartbeatTimer);
       if (channel) channel.close();
     };
   }, []);
 
   const sendPatch = async (patch) => {
-    setControl((prev) => ({ ...prev, ...patch }));
-    const res = await api.updateControlState(patch);
+    const withDevice = { ...patch, deviceName: getDeviceName(), deviceSeenAt: Date.now() };
+    setControl((prev) => ({ ...prev, ...withDevice }));
+    const res = await api.updateControlState(withDevice);
     if (res?.version) {
       lastAdminVersionRef.current = Math.max(lastAdminVersionRef.current, res.version);
     }

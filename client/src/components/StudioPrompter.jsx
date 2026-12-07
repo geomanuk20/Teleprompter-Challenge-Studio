@@ -10,6 +10,8 @@ import {
   Type,
   Gauge,
   ExternalLink,
+  Monitor,
+  Smartphone,
 } from 'lucide-react';
 import { FullScreen, useFullScreenHandle } from 'react-full-screen';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -59,6 +61,8 @@ export default function StudioPrompter({
   const [speechLang, setSpeechLang] = useState('ml-IN');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [peersCount, setPeersCount] = useState(1);
+  const [externalDisplayName, setExternalDisplayName] = useState('');
+  const [remoteDeviceName, setRemoteDeviceName] = useState('');
 
   const prompterBoxRef = useRef(null);
   const stageRef = useRef(null);
@@ -340,6 +344,11 @@ export default function StudioPrompter({
         lastControlUpdatedRef.current = state.updatedAtMs;
       }
 
+      if (state.deviceName && state.deviceSeenAt && Date.now() - state.deviceSeenAt < 15000) {
+        setRemoteDeviceName(state.deviceName);
+      } else if (state.deviceSeenAt && Date.now() - state.deviceSeenAt >= 15000) {
+        setRemoteDeviceName('');
+      }
       if (typeof state.isPlaying === 'boolean') setIsPlaying(state.isPlaying);
       if (typeof state.speed === 'number') setSpeed(state.speed);
       if (typeof state.fontSize === 'number') setFontSize(state.fontSize);
@@ -405,6 +414,8 @@ export default function StudioPrompter({
           details.screens.find((s) => !s.isInternal) ||
           details.screens.find((s) => s !== details.currentScreen);
         if (ext) {
+          const label = ext.label?.trim() || 'External Display';
+          setExternalDisplayName(`${label} (${ext.width}×${ext.height})`);
           win.moveTo(ext.availLeft, ext.availTop);
           win.resizeTo(ext.availWidth, ext.availHeight);
         }
@@ -415,6 +426,39 @@ export default function StudioPrompter({
 
     win.focus();
   };
+
+  // Detect connected HDMI external display automatically when extended
+  useEffect(() => {
+    if (isExternalMode) return;
+    const detectDisplay = async () => {
+      try {
+        if ('getScreenDetails' in window) {
+          const perm = await navigator.permissions?.query({ name: 'window-management' }).catch(() => null);
+          if (!perm || perm.state === 'granted') {
+            const details = await window.getScreenDetails();
+            const ext =
+              details.screens.find((s) => !s.isInternal) ||
+              details.screens.find((s) => s !== details.currentScreen);
+            if (ext) {
+              const label = ext.label?.trim() || 'External Display';
+              setExternalDisplayName(`${label} (${ext.width}×${ext.height})`);
+              return;
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+      if (window.screen?.isExtended) {
+        setExternalDisplayName('External HDMI Display');
+      } else {
+        setExternalDisplayName('');
+      }
+    };
+    detectDisplay();
+    const timer = setInterval(detectDisplay, 5000);
+    return () => clearInterval(timer);
+  }, [isExternalMode]);
 
   const fullScreenHandle = useFullScreenHandle();
 
@@ -517,7 +561,19 @@ export default function StudioPrompter({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {externalDisplayName && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+              <Monitor className="h-3.5 w-3.5" />
+              {externalDisplayName}
+            </span>
+          )}
+          {remoteDeviceName && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-300">
+              <Smartphone className="h-3.5 w-3.5" />
+              {remoteDeviceName}
+            </span>
+          )}
           <button
             onClick={openExternalMonitor}
             className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20"

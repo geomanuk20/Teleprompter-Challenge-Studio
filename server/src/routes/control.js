@@ -12,6 +12,8 @@ const controlSchema = new mongoose.Schema(
     scriptId: { type: String, default: '' },
     resetSeq: { type: Number, default: 0 },
     progress: { type: Number, default: 0 },
+    deviceName: { type: String, default: '' },
+    deviceSeenAt: { type: Number, default: 0 },
     version: { type: Number, default: 1 },
     updatedAtMs: { type: Number, default: () => Date.now() },
   },
@@ -29,6 +31,8 @@ let memoryState = {
   scriptId: '',
   resetSeq: 0,
   progress: 0,
+  deviceName: '',
+  deviceSeenAt: 0,
   version: 1,
   updatedAtMs: Date.now(),
 };
@@ -42,6 +46,8 @@ const ALLOWED_FIELDS = [
   'scriptId',
   'resetSeq',
   'progress',
+  'deviceName',
+  'deviceSeenAt',
 ];
 
 const router = Router();
