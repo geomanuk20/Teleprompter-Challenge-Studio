@@ -76,6 +76,8 @@ export default function StudioPrompter({
   const lastControlVersionRef = useRef(0);
   const lastResetSeqRef = useRef(0);
   const extScreenRef = useRef(null);
+  const activeScriptIdRef = useRef(activeScriptId);
+  activeScriptIdRef.current = activeScriptId;
 
   // Sync speechLang with activeScript language
   useEffect(() => {
@@ -86,8 +88,8 @@ export default function StudioPrompter({
     scrollPosRef.current = 0;
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
     setProgress(0);
-    setIsPlaying(false);
-  }, [activeScript?._id]);
+    if (!isExternalMode) setIsPlaying(false);
+  }, [activeScript?._id, isExternalMode]);
 
   // Tokenize script into paragraphs and words with flat indices for Voice Scroll
   const parsedParagraphs = useMemo(() => {
@@ -355,7 +357,7 @@ export default function StudioPrompter({
       if (typeof state.fontSize === 'number') setFontSize(state.fontSize);
       if (typeof state.mirrorX === 'boolean') setMirrorX(state.mirrorX);
       if (typeof state.mirrorY === 'boolean') setMirrorY(state.mirrorY);
-      if (state.scriptId && state.scriptId !== activeScriptId) {
+      if (state.scriptId && state.scriptId !== activeScriptIdRef.current) {
         setActiveScriptId(state.scriptId);
       }
       if (typeof state.resetSeq === 'number' && state.resetSeq > lastResetSeqRef.current) {
@@ -374,6 +376,17 @@ export default function StudioPrompter({
       channel.onmessage = (e) => applyControlState(e.data, false);
     }
 
+    const onStorage = (e) => {
+      if (e.key === 'teleprompter_control_v1' && e.newValue) {
+        try {
+          applyControlState(JSON.parse(e.newValue), false);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
     const fetchLatest = async () => {
       const state = await api.getControlState();
       if (state) applyControlState(state, true);
@@ -384,9 +397,10 @@ export default function StudioPrompter({
 
     return () => {
       clearInterval(pollTimer);
+      window.removeEventListener('storage', onStorage);
       if (channel) channel.close();
     };
-  }, [activeScriptId, setActiveScriptId]);
+  }, [setActiveScriptId]);
 
   const broadcastControlPatch = useCallback(
     async (patch) => {
